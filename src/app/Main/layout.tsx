@@ -6,12 +6,7 @@ import Sidebar from "../_components/sidebar";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import getDescInfo from "../_actions/getDescInfo";
-
-export interface ILink {
-  title: string;
-  icon: React.ReactNode;
-  href: string;
-}
+import { ILink } from "../_types/navigation";
 
 export default async function PagesLayout({
   children,

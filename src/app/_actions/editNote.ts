@@ -3,7 +3,7 @@
 import { auth } from "@/auth";
 import db from "@/lib/db";
 import { revalidatePath } from "next/cache";
-import { FormDataEditNote } from "../_components/dialogEditNote";
+import { FormDataEditNote } from "../_schemas/note";
 import { NoteEmotion } from "@prisma/client";
 
 export default async function EditNote(data: FormDataEditNote & { NotebookId: string }) {

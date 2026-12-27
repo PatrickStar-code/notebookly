@@ -11,7 +11,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import z from "zod";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -20,22 +19,7 @@ import { toast } from "react-toastify";
 import { NotebookModel } from "@prisma/client";
 import EditNotebook from "../_actions/editNotebook";
 import DrawnButton from "./drawnButton";
-
-const schema = z.object({
-  title: z.string().min(1, { message: "O titulo deve ser informado." }),
-  image: z
-    .string()
-    .optional()
-    .refine(
-      (url) => url === undefined || url === "" || /(http|https):\/\//.test(url),
-      {
-        message:
-          "A URL precisa começar com http ou https, ou pode ser deixada em branco.",
-      }
-    ),
-});
-
-export type FormDataEdit = z.infer<typeof schema>;
+import { editNotebookSchema, FormDataEdit } from "../_schemas/notebook";
 
 export function DialogEditNoteboock({
   trigger,
@@ -53,7 +37,7 @@ export function DialogEditNoteboock({
     reset,
     formState: { errors },
   } = useForm<FormDataEdit>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(editNotebookSchema),
   });
 
   async function onSubmit(data: FormDataEdit) {

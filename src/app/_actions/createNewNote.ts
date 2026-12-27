@@ -2,7 +2,7 @@
 import { auth } from "@/auth";
 import db from "@/lib/db";
 import { revalidatePath } from "next/cache";
-import { FormDataNewNote } from "../_components/dialogNewNote";
+import { FormDataNewNote } from "../_schemas/note";
 import { NoteEmotion } from "@prisma/client";
 
 export default async function CreateNewNote(data: FormDataNewNote & { NotebookId: string }) {

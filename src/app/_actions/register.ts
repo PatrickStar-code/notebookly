@@ -1,7 +1,7 @@
 "use server";
 
 import db from "@/lib/db";
-import { FormDataRegister } from "@/app/_components/registerForm";
+import { FormDataRegister } from "@/app/_schemas/auth";
 import { redirect } from "next/navigation";
 
 export default async function registerUser(data: FormDataRegister) {

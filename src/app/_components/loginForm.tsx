@@ -7,18 +7,7 @@ import { toast, ToastContainer } from "react-toastify";
 
 import Login from "../_actions/login";
 import { useState } from "react";
-
-const schema = z.object({
-  email: z
-    .string()
-    .min(1, { message: "O email deve ser informado." })
-    .email("Este email é inválido."),
-  password: z
-    .string()
-    .min(6, { message: "A senha deve ter pelo menos 6 caracteres" }),
-});
-
-export type FormDataLogin = z.infer<typeof schema>;
+import { FormDataLogin, loginSchema } from "../_schemas/auth";
 
 export default function LoginForm() {
   const [loading, setLoading] = useState(false);
@@ -29,7 +18,7 @@ export default function LoginForm() {
     reset,
     formState: { errors },
   } = useForm<FormDataLogin>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(loginSchema),
     defaultValues: {
       email: "",
       password: "",
@@ -42,7 +31,7 @@ export default function LoginForm() {
     try {
       setLoading(true);
 
-      const validatedData = await schema.parseAsync(data);
+      const validatedData = await loginSchema.parseAsync(data);
 
       const response = await Login(validatedData);
 
@@ -76,42 +65,70 @@ export default function LoginForm() {
 
   return (
     <>
-      <form className="mt-8 w-64 flex flex-col" onSubmit={handleSubmit(Submit)}>
-        <input
-          autoFocus
-          className={`text-xs w-full mb-2  bg-white px-2 py-2 rounded-[0.4em] border-2 border-black font-bold text-gray-700 shadow-[0.1em_0.1em] transition-all duration-100 ease-in-out focus:outline-none focus:shadow-[0.15em_0.15em] focus:translate-x-[-0.05em] focus:translate-y-[-0.05em] hover:shadow-[0.15em_0.15em] hover:translate-x-[-0.05em] hover:translate-y-[-0.05em] active:shadow-[0.05em_0.05em] active:translate-x-[0.05em] active:translate-y-[0.05em] ${
-            errors.email ? "border-red-500" : "border-black"
-          }`}
-          id="email"
-          {...register("email")}
-          placeholder="Email"
-          type="text"
-          required
-        />
-        <input
-          className={`text-xs w-full mb-4 bg-white px-2 py-2 rounded-[0.4em] border-2 border-black font-bold text-gray-700 shadow-[0.1em_0.1em] transition-all duration-100 ease-in-out focus:outline-none focus:shadow-[0.15em_0.15em] focus:translate-x-[-0.05em] focus:translate-y-[-0.05em] hover:shadow-[0.15em_0.15em] hover:translate-x-[-0.05em] hover:translate-y-[-0.05em] active:shadow-[0.05em_0.05em] active:translate-x-[0.05em] active:translate-y-[0.05em] ${
-            errors.password ? "border-red-500" : "border-black"
-          }`}
-          id="password"
-          placeholder="Senha"
-          type="password"
-          {...register("password")}
-          required
-        />
+      <form
+        className="mt-6 w-full flex flex-col gap-4"
+        onSubmit={handleSubmit(Submit)}
+      >
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="email"
+            className="text-xs font-extrabold uppercase tracking-wider text-stone-700 dark:text-stone-300"
+          >
+            Email
+          </label>
+          <input
+            autoFocus
+            className={`text-sm w-full bg-[#FFFDF9] dark:bg-[#1B1B1F] px-3 py-2.5 rounded-lg border-2 font-semibold text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000] transition-all duration-150 ease-in-out focus:outline-none focus:bg-white dark:focus:bg-[#232329] focus:shadow-[4px_4px_0px_#1c1917] dark:focus:shadow-[4px_4px_0px_#000] focus:-translate-x-[1px] focus:-translate-y-[1px] ${
+              errors.email
+                ? "border-rose-500"
+                : "border-stone-900 dark:border-stone-200"
+            }`}
+            id="email"
+            {...register("email")}
+            placeholder="voce@exemplo.com"
+            type="email"
+            required
+          />
+          {errors.email && (
+            <p className="text-rose-600 dark:text-rose-400 text-xs font-semibold">
+              {errors.email.message}
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="password"
+            className="text-xs font-extrabold uppercase tracking-wider text-stone-700 dark:text-stone-300"
+          >
+            Senha
+          </label>
+          <input
+            className={`text-sm w-full bg-[#FFFDF9] dark:bg-[#1B1B1F] px-3 py-2.5 rounded-lg border-2 font-semibold text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000] transition-all duration-150 ease-in-out focus:outline-none focus:bg-white dark:focus:bg-[#232329] focus:shadow-[4px_4px_0px_#1c1917] dark:focus:shadow-[4px_4px_0px_#000] focus:-translate-x-[1px] focus:-translate-y-[1px] ${
+              errors.password
+                ? "border-rose-500"
+                : "border-stone-900 dark:border-stone-200"
+            }`}
+            id="password"
+            placeholder="••••••••"
+            type="password"
+            {...register("password")}
+            required
+          />
+          {errors.password && (
+            <p className="text-rose-600 dark:text-rose-400 text-xs font-semibold">
+              {errors.password.message}
+            </p>
+          )}
+        </div>
+
         <button
           disabled={loading}
-          className="text-sm text-center bg-blue-200 py-2 rounded-[0.4em] border-2 border-black font-extrabold text-black shadow-[0.1em_0.1em] transition-all duration-100 ease-in-out hover:shadow-[0.15em_0.15em] hover:translate-x-[-0.05em] hover:translate-y-[-0.05em] active:shadow-[0.05em_0.05em] active:translate-x-[0.05em] active:translate-y-[0.05em] disabled:bg-blue-100 disabled:cursor-not-allowed"
+          type="submit"
+          className="mt-2 w-full text-sm text-center bg-sky-200 hover:bg-sky-300 dark:bg-sky-400 dark:hover:bg-sky-300 py-2.5 rounded-lg border-2 border-stone-900 dark:border-stone-100 font-extrabold text-stone-900 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000] transition-all duration-150 ease-in-out hover:shadow-[4px_4px_0px_#1c1917] dark:hover:shadow-[4px_4px_0px_#000] hover:-translate-x-[1px] hover:-translate-y-[1px] active:shadow-[1px_1px_0px_#1c1917] active:translate-x-[2px] active:translate-y-[2px] disabled:opacity-60 disabled:cursor-not-allowed"
         >
-          {loading ? "Entrando..." : "Entrar"}
+          {loading ? "Abrindo caderno..." : "Entrar"}
         </button>
-
-        {errors.email && (
-          <p className="text-red-500 text-sm mt-2">{errors.email.message}</p>
-        )}
-
-        {errors.password && (
-          <p className="text-red-500 text-sm mt-2">{errors.password.message}</p>
-        )}
       </form>
       <ToastContainer
         position="bottom-left"
