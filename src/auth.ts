@@ -26,14 +26,11 @@ export const {
                     where: { email: email },
                 });
 
-                if (!user) {
+                if (!user || !user.password) {
                     return null;
                 }
 
-                const isPasswordCorrect = compareSync(
-                    password,
-                    user.password ?? ""
-                );
+                const isPasswordCorrect = compareSync(password, user.password);
 
                 if (!isPasswordCorrect) {
                     return null;
@@ -71,5 +68,6 @@ export const {
         signIn: "/",
         signOut: "/logout",
     },
-    secret: process.env.NEXTAUTH_SECRET,
+    trustHost: true,
+    secret: process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET,
 });

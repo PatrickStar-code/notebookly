@@ -2,7 +2,7 @@
 
 import { auth } from "@/auth";
 import db from "@/lib/db";
-import { FormDataNewNotebook } from "../_components/dialogNewNotebook";
+import { FormDataNewNotebook } from "../_schemas/notebook";
 import { revalidatePath } from "next/cache";
 
 export default async function CreateNewNotebook(data: FormDataNewNotebook) {

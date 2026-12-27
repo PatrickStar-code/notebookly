@@ -3,7 +3,7 @@
 import { auth } from "@/auth";
 import db from "@/lib/db";
 import { revalidatePath } from "next/cache";
-import { FormDataEdit } from "../_components/dialogEditNotebook";
+import { FormDataEdit } from "../_schemas/notebook";
 
 export default async function EditNotebook(data: FormDataEdit & { NotebookId: string }) {
     const session = await auth();

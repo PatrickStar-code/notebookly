@@ -12,21 +12,23 @@ model UserModel {
   name      String?
   image     String?
   email     String          @unique
-  password  String?
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @default(now()) @updatedAt
+  password  String
+  createdAt DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
   notebooks NotebookModel[]
 }
 
 model NotebookModel {
   id        String      @id @default(cuid())
   title     String
+  image     String      @default("")
   userId    String
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @default(now()) @updatedAt
-  image     String
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
+  user      UserModel   @relation(fields: [userId], references: [id], onDelete: Cascade)
   notes     NoteModel[]
-  user      UserModel   @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt(sort: Desc)])
 }
 
 enum NoteEmotion {
@@ -56,12 +58,13 @@ enum NoteEmotion {
 model NoteModel {
   id         String        @id @default(cuid())
   title      String
+  image      String        @default("")
+  content    String        @default("")
+  Emotion    NoteEmotion   @default(NEUTRAL)
   notebookId String
-  image      String 
-  Emotion    NoteEmotion
-  createdAt  DateTime      @default(now())
-  content      String        @default("")       // Campo para armazenar o conteúdo HTML
-  updatedAt  DateTime      @default(now()) @updatedAt
-  notebook   NotebookModel @relation(fields: [notebookId], references: [id])
+  createdAt  DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime      @default(now()) @updatedAt @db.Timestamptz(3)
+  notebook   NotebookModel @relation(fields: [notebookId], references: [id], onDelete: Cascade)
 
+  @@index([notebookId, createdAt(sort: Desc)])
 }

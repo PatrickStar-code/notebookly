@@ -4,7 +4,7 @@ import { LogOutIcon } from "lucide-react";
 import logout from "../_actions/logout";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { ILink } from "../Main/layout";
+import { ILink } from "../_types/navigation";
 import { NotebookModel, NoteModel } from "@prisma/client";
 
 interface InfoResponse {

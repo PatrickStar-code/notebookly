@@ -11,7 +11,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import z from "zod";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -19,22 +18,10 @@ import CreateNewNotebook from "../_actions/createNewNotebook";
 import { useState } from "react";
 import { toast } from "react-toastify";
 import DrawnButton from "./drawnButton";
-
-const schema = z.object({
-  title: z.string().min(1, { message: "O titulo deve ser informado." }),
-  image: z
-    .string()
-    .optional()
-    .refine(
-      (url) => url === undefined || url === "" || /(http|https):\/\//.test(url),
-      {
-        message:
-          "A URL precisa começar com http ou https, ou pode ser deixada em branco.",
-      }
-    ),
-});
-
-export type FormDataNewNotebook = z.infer<typeof schema>;
+import {
+  FormDataNewNotebook,
+  newNotebookSchema,
+} from "../_schemas/notebook";
 
 const defaultValues: FormDataNewNotebook = {
   title: "",
@@ -49,7 +36,7 @@ export function DialogNewNoteboock({ trigger }: { trigger: React.ReactNode }) {
     reset,
     formState: { errors },
   } = useForm<FormDataNewNotebook>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(newNotebookSchema),
     defaultValues,
   });
 

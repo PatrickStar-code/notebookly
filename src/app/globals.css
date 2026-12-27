@@ -260,3 +260,16 @@
   background-color: #3b82f6;
   color: white;
 }
+
+/* Fundo pontilhado estilo caderno (dot grid) */
+.bg-sketch-grid {
+  background-color: #faf6ee;
+  background-image: radial-gradient(#d6cbb8 1.25px, transparent 1.25px);
+  background-size: 22px 22px;
+}
+
+.dark .bg-sketch-grid {
+  background-color: #161619;
+  background-image: radial-gradient(#2d2d34 1.25px, transparent 1.25px);
+  background-size: 22px 22px;
+}

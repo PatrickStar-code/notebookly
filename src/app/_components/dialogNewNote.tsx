@@ -11,7 +11,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import z from "zod";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -28,23 +27,7 @@ import {
 import { NoteEmotion } from "@prisma/client"; // Importando o enum NoteEmotion
 import { emotionTranslations } from "../_constants/emotion";
 import CreateNewNote from "../_actions/createNewNote";
-
-const schema = z.object({
-  title: z.string().min(1, { message: "O título deve ser informado." }),
-  image: z
-    .string()
-    .optional()
-    .refine(
-      (url) => url === undefined || url === "" || /(http|https):\/\//.test(url),
-      {
-        message:
-          "A URL precisa começar com http ou https, ou pode ser deixada em branco.",
-      }
-    ),
-  NoteEmotion: z.string().min(1, { message: "Selecione uma emoção." }), // Adicionando o campo de emoção
-});
-
-export type FormDataNewNote = z.infer<typeof schema>;
+import { FormDataNewNote, newNoteSchema } from "../_schemas/note";
 
 const defaultValues: FormDataNewNote = {
   title: "",
@@ -68,7 +51,7 @@ export function DialogNewNote({
     setValue,
     watch,
   } = useForm<FormDataNewNote>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(newNoteSchema),
     defaultValues,
   });
 
