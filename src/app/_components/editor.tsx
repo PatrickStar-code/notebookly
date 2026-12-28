@@ -40,6 +40,7 @@ import { emotionTranslations } from "../_constants/emotion";
 import { getNotebookIcon, isLightColor } from "../_constants/notebookThemes";
 import UseformatDateToPortuguese from "../hooks/useFormateToPortuguese";
 import FreehandCanvas from "./freehandCanvas";
+import ImageUploadField from "./imageUploadField";
 import {
   EditorMode,
   extractDomainFromUrl,
@@ -915,19 +916,15 @@ export default function Editor({
           </DialogHeader>
 
           <form onSubmit={handleAddImage} className="space-y-4 mt-1">
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-extrabold uppercase tracking-wider text-stone-700 dark:text-stone-300">
-                URL da Imagem
-              </label>
-              <input
-                type="url"
-                required
-                value={imgUrlInput}
-                onChange={(e) => setImgUrlInput(e.target.value)}
-                placeholder="https://exemplo.com/diagrama.png"
-                className="text-sm w-full bg-[#FFFDF9] dark:bg-[#1B1B1F] px-3 py-2 rounded-lg border-2 border-stone-900 dark:border-stone-200 font-semibold shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000] focus:outline-none"
-              />
-            </div>
+            <ImageUploadField
+              folder="notes"
+              label="Imagem"
+              value={imgUrlInput}
+              onChange={setImgUrlInput}
+              showPreview={true}
+              inputId="editor-attach-image"
+              placeholder="https://exemplo.com/diagrama.png"
+            />
 
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-extrabold uppercase tracking-wider text-stone-700 dark:text-stone-300">

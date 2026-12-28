@@ -15,6 +15,7 @@ import { useForm } from "react-hook-form";
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import DrawnButton from "./drawnButton";
+import ImageUploadField from "./imageUploadField";
 import { NoteModel } from "@prisma/client";
 import EditNote from "../_actions/editNote";
 import { editNoteSchema, FormDataEditNote } from "../_schemas/note";
@@ -33,6 +34,8 @@ export function DialogEditNote({
   const {
     register,
     handleSubmit,
+    watch,
+    setValue,
     formState: { errors },
     reset,
   } = useForm<FormDataEditNote>({
@@ -42,6 +45,8 @@ export function DialogEditNote({
       image: NoteInfo.image,
     },
   });
+
+  const imageValue = watch("image") || "";
 
   useEffect(() => {
     if (open) {
@@ -109,29 +114,16 @@ export function DialogEditNote({
             )}
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor={`edit-note-image-${NoteInfo.id}`}
-              className="text-xs font-extrabold uppercase tracking-wider text-stone-700 dark:text-stone-300"
-            >
-              URL da Imagem
-            </label>
-            <input
-              id={`edit-note-image-${NoteInfo.id}`}
-              {...register("image")}
-              placeholder="https://exemplo.com/imagem.jpg"
-              className={`text-sm w-full bg-[#FFFDF9] dark:bg-[#1B1B1F] px-3 py-2.5 rounded-lg border-2 font-semibold text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000] transition-all focus:outline-none focus:bg-white dark:focus:bg-[#232329] focus:-translate-x-[1px] focus:-translate-y-[1px] ${
-                errors.image
-                  ? "border-rose-500"
-                  : "border-stone-900 dark:border-stone-200"
-              }`}
-            />
-            {errors.image && (
-              <p className="text-rose-600 dark:text-rose-400 text-xs font-semibold">
-                {errors.image.message}
-              </p>
-            )}
-          </div>
+          <ImageUploadField
+            folder="notes"
+            label="Imagem da Nota (opcional)"
+            value={imageValue}
+            onChange={(url) => setValue("image", url, { shouldValidate: true })}
+            showPreview={true}
+            error={errors.image?.message}
+            inputId={`edit-note-image-${NoteInfo.id}`}
+            placeholder="https://exemplo.com/imagem.jpg"
+          />
 
           <DialogFooter className="mt-2 flex justify-end gap-2">
             <DrawnButton

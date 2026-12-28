@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { FileText } from "lucide-react";
 import {
   getNotebookIcon,
@@ -34,6 +34,11 @@ export default function NotebookCover({
   className = "",
 }: NotebookCoverProps) {
   const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [image]);
+
   const Icon = getNotebookIcon(icon);
   const safeColor = /^#[0-9a-fA-F]{6}$/.test(coverColor)
     ? coverColor
