@@ -5,9 +5,10 @@ import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 const ReactQuill = dynamic(() => import("react-quill"), { ssr: false });
 import "react-quill/dist/quill.snow.css";
-import { NoteModel } from "@prisma/client";
+import { NoteEmotion } from "@prisma/client";
 import DrawnButton from "./drawnButton";
 import saveContentNote from "../_actions/saveContentNote";
+import { saveDiaryContent } from "../_actions/diary";
 import { toast } from "react-toastify";
 import Link from "next/link";
 import {
@@ -33,12 +34,32 @@ import {
   SubNote,
 } from "../_lib/noteContentFormat";
 
-interface EditorProps {
-  note: NoteModel;
-  notebookTitle?: string;
+export interface EditorNoteData {
+  id: string;
+  title: string;
+  content: string;
+  Emotion: NoteEmotion;
+  createdAt: Date;
+  notebookId?: string;
 }
 
-export default function Editor({ note, notebookTitle }: EditorProps) {
+interface EditorProps {
+  note: EditorNoteData;
+  notebookTitle?: string;
+  saveTarget?: "note" | "diary";
+  backHref?: string;
+  backLabel?: string;
+  dateLabel?: string;
+}
+
+export default function Editor({
+  note,
+  notebookTitle,
+  saveTarget = "note",
+  backHref,
+  backLabel,
+  dateLabel,
+}: EditorProps) {
   const initialContent = useMemo(
     () => parseNoteContent(note.content),
     [note.content]
@@ -132,6 +153,14 @@ export default function Editor({ note, notebookTitle }: EditorProps) {
     return plain.length > 0;
   }, [activeSubNote.html]);
 
+  const resolvedBackHref =
+    backHref ?? (note.notebookId ? `/Main/notebook/${note.notebookId}` : "/Main");
+  const resolvedBackLabel =
+    backLabel ??
+    (notebookTitle ? `Voltar para ${notebookTitle}` : "Voltar ao Caderno");
+  const resolvedDateLabel =
+    dateLabel ?? `Criada em ${UseformatDateToPortuguese(note.createdAt)}`;
+
   const handleSave = useCallback(async () => {
     const isDark = document.documentElement.classList.contains("dark");
 
@@ -141,7 +170,11 @@ export default function Editor({ note, notebookTitle }: EditorProps) {
         activeSubNoteId,
         subNotes,
       });
-      await saveContentNote({ content: serialized, noteId: note.id });
+      if (saveTarget === "diary") {
+        await saveDiaryContent({ content: serialized, entryId: note.id });
+      } else {
+        await saveContentNote({ content: serialized, noteId: note.id });
+      }
       toast.success("Nota salva com sucesso!", {
         theme: isDark ? "dark" : "light",
       });
@@ -152,7 +185,7 @@ export default function Editor({ note, notebookTitle }: EditorProps) {
     } finally {
       setLoading(false);
     }
-  }, [activeSubNoteId, subNotes, note.id]);
+  }, [activeSubNoteId, subNotes, note.id, saveTarget]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -172,12 +205,10 @@ export default function Editor({ note, notebookTitle }: EditorProps) {
     <div className="mx-auto w-full max-w-4xl space-y-6">
       {/* Barra superior de navegação e ação rápida */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link href={`/Main/notebook/${note.notebookId}`}>
+        <Link href={resolvedBackHref}>
           <DrawnButton variant="outline" className="px-4 py-1.5 text-xs">
             <ArrowLeft size={15} />
-            <span>
-              {notebookTitle ? `Voltar para ${notebookTitle}` : "Voltar ao Caderno"}
-            </span>
+            <span>{resolvedBackLabel}</span>
           </DrawnButton>
         </Link>
 
@@ -219,7 +250,7 @@ export default function Editor({ note, notebookTitle }: EditorProps) {
               </span>
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-stone-100 dark:bg-[#1B1B1F] text-stone-600 dark:text-stone-300 border-2 border-stone-900/30 dark:border-stone-600">
                 <Calendar size={12} />
-                Criada em {UseformatDateToPortuguese(note.createdAt)}
+                {resolvedDateLabel}
               </span>
             </div>
 

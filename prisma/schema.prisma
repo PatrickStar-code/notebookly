@@ -8,14 +8,15 @@ datasource db {
 }
 
 model UserModel {
-  id        String          @id @default(uuid())
-  name      String?
-  image     String?
-  email     String          @unique
-  password  String
-  createdAt DateTime        @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
-  notebooks NotebookModel[]
+  id           String            @id @default(uuid())
+  name         String?
+  image        String?
+  email        String            @unique
+  password     String
+  createdAt    DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
+  notebooks    NotebookModel[]
+  diaryEntries DiaryEntryModel[]
 }
 
 model NotebookModel {
@@ -67,4 +68,20 @@ model NoteModel {
   notebook   NotebookModel @relation(fields: [notebookId], references: [id], onDelete: Cascade)
 
   @@index([notebookId, createdAt(sort: Desc)])
+}
+
+model DiaryEntryModel {
+  id        String      @id @default(cuid())
+  title     String
+  image     String      @default("")
+  content   String      @default("")
+  Emotion   NoteEmotion @default(NEUTRAL)
+  entryDate DateTime    @db.Date
+  userId    String
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
+  user      UserModel   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, entryDate(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
 }

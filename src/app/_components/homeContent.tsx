@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { DialogNewNoteboock } from "../_components/dialogNewNotebook";
-import { BookOpen, Plus, Search, X } from "lucide-react";
+import { BookOpen, CalendarDays, Plus, Search, X } from "lucide-react";
 import DrawnButton from "../_components/drawnButton";
 import NotebookCard from "../_components/cardNotebook";
 import { NotebookModel } from "@prisma/client";
@@ -35,14 +36,23 @@ export default function HomeContent({
           </p>
         </div>
 
-        <DialogNewNoteboock
-          trigger={
-            <DrawnButton variant="primary" className="self-start sm:self-auto px-5 py-2.5">
-              <Plus size={18} />
-              <span>Novo Caderno</span>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <Link href="/Main/diary">
+            <DrawnButton variant="outline" className="px-4 py-2.5">
+              <CalendarDays size={16} />
+              <span>Ir para o Diário</span>
             </DrawnButton>
-          }
-        />
+          </Link>
+
+          <DialogNewNoteboock
+            trigger={
+              <DrawnButton variant="primary" className="px-5 py-2.5">
+                <Plus size={18} />
+                <span>Novo Caderno</span>
+              </DrawnButton>
+            }
+          />
+        </div>
       </header>
 
       {/* Campo de busca */}

@@ -1,5 +1,6 @@
 import React from "react";
 
+import { CalendarDays } from "lucide-react";
 import { IconNote, IconNotebook } from "@tabler/icons-react";
 import { FloatingDockDemo } from "../_components/dock";
 import Sidebar from "../_components/sidebar";
@@ -12,6 +13,11 @@ export default async function PagesLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const links: ILink[] = [
+    {
+      title: "Diário",
+      icon: <CalendarDays className="h-5 w-5 shrink-0" />,
+      href: "/Main/diary",
+    },
     {
       title: "Cadernos",
       icon: <IconNotebook className="h-5 w-5 shrink-0" />,

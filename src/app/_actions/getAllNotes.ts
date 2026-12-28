@@ -1,4 +1,4 @@
-"use seerver";
+"use server";
 
 import db from "@/lib/db";
 
