@@ -3,7 +3,7 @@ import z from "zod";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { toast, ToastContainer } from "react-toastify";
+import { toast } from "react-toastify";
 
 import Login from "../_actions/login";
 import { useState } from "react";
@@ -130,17 +130,6 @@ export default function LoginForm() {
           {loading ? "Abrindo caderno..." : "Entrar"}
         </button>
       </form>
-      <ToastContainer
-        position="bottom-left"
-        autoClose={5000}
-        hideProgressBar={false}
-        newestOnTop={false}
-        closeOnClick
-        rtl={false}
-        pauseOnFocusLoss
-        draggable
-        pauseOnHover
-      />
     </>
   );
 }

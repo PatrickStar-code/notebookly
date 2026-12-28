@@ -3,7 +3,6 @@
 import React, { useState } from "react";
 import NoteCard from "@/app/_components/cardNote";
 import { BookOpen, FileText, Search, X } from "lucide-react";
-import { ToastContainer } from "react-toastify";
 import DrawnButton from "@/app/_components/drawnButton";
 import { emotionTranslations } from "@/app/_constants/emotion";
 import Link from "next/link";
@@ -155,18 +154,6 @@ export default function NoteContent({ data }: { data: NoteModel[] }) {
           </div>
         </div>
       )}
-
-      <ToastContainer
-        position="bottom-left"
-        autoClose={5000}
-        hideProgressBar={false}
-        newestOnTop={false}
-        closeOnClick
-        rtl={false}
-        pauseOnFocusLoss
-        draggable
-        pauseOnHover
-      />
     </div>
   );
 }

@@ -2,7 +2,6 @@ import getNotes from "@/app/_actions/getNotes";
 import NoteCard from "@/app/_components/cardNote";
 import UseformatDateToPortuguese from "@/app/hooks/useFormateToPortuguese";
 import { ArrowLeft, Calendar, FileText, Plus } from "lucide-react";
-import { ToastContainer } from "react-toastify";
 import DrawnButton from "@/app/_components/drawnButton";
 import { DialogNewNote } from "@/app/_components/dialogNewNote";
 import { emotionTranslations } from "@/app/_constants/emotion";
@@ -141,18 +140,6 @@ export default async function NotesPage({
           </div>
         </div>
       )}
-
-      <ToastContainer
-        position="bottom-left"
-        autoClose={5000}
-        hideProgressBar={false}
-        newestOnTop={false}
-        closeOnClick
-        rtl={false}
-        pauseOnFocusLoss
-        draggable
-        pauseOnHover
-      />
     </div>
   );
 }

@@ -359,3 +359,70 @@
   background-image: radial-gradient(#2d2d34 1.25px, transparent 1.25px);
   background-size: 22px 22px;
 }
+
+/* Toasts estilo caderno desenhado à mão (react-toastify) */
+.Toastify__toast.sketch-toast {
+  background-color: #fffdf9 !important;
+  color: #1c1917 !important;
+  border: 2px solid #1c1917 !important;
+  border-radius: 0.875rem !important;
+  box-shadow: 4px 4px 0px #1c1917 !important;
+  padding: 0.75rem 0.875rem !important;
+  margin-bottom: 0.75rem !important;
+  min-height: auto !important;
+  font-family: inherit !important;
+  overflow: hidden !important;
+}
+
+.dark .Toastify__toast.sketch-toast {
+  background-color: #222227 !important;
+  color: #f5f5f4 !important;
+  border-color: #e7e5e4 !important;
+  box-shadow: 4px 4px 0px #000000 !important;
+}
+
+.Toastify__toast-body.sketch-toast-body {
+  padding: 0 !important;
+  margin: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 0.75rem !important;
+  font-size: 0.875rem !important;
+  font-weight: 700 !important;
+  line-height: 1.35 !important;
+}
+
+.Toastify__toast-icon {
+  width: auto !important;
+  margin-inline-end: 0 !important;
+}
+
+.Toastify__progress-bar--wrp {
+  height: 5px !important;
+}
+
+.Toastify__progress-bar.sketch-toast-progress {
+  height: 5px !important;
+  background: #38bdf8 !important;
+  border-top: 1.5px solid #1c1917;
+}
+
+.dark .Toastify__progress-bar.sketch-toast-progress {
+  border-top-color: #e7e5e4;
+}
+
+.Toastify__toast--success .Toastify__progress-bar.sketch-toast-progress {
+  background: #34d399 !important;
+}
+
+.Toastify__toast--error .Toastify__progress-bar.sketch-toast-progress {
+  background: #fb7185 !important;
+}
+
+.Toastify__toast--warning .Toastify__progress-bar.sketch-toast-progress {
+  background: #fbbf24 !important;
+}
+
+.Toastify__toast--info .Toastify__progress-bar.sketch-toast-progress {
+  background: #38bdf8 !important;
+}
