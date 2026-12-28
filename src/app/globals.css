@@ -326,6 +326,54 @@
   font-style: italic;
 }
 
+.ql-editor img {
+  max-width: 100%;
+  max-height: 480px;
+  height: auto;
+  border-radius: 0.75rem;
+  border: 2px solid #1c1917;
+  margin: 0.75rem 0;
+  box-shadow: 3px 3px 0px #1c1917;
+}
+
+.dark .ql-editor img {
+  border-color: #e7e5e4;
+  box-shadow: 3px 3px 0px #000000;
+}
+
+.ql-editor a {
+  color: #0284c7;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.dark .ql-editor a {
+  color: #38bdf8;
+}
+
+.ql-editor ul[data-checked="true"] > li,
+.ql-editor ul[data-checked="false"] > li {
+  list-style-type: none;
+  padding-left: 1.5em;
+  position: relative;
+}
+
+.ql-editor ul[data-checked="true"] > li {
+  text-decoration: line-through;
+  opacity: 0.72;
+}
+
+.ql-editor ul[data-checked] > li::before {
+  color: #1c1917 !important;
+  font-weight: 900;
+}
+
+.dark .ql-editor ul[data-checked] > li::before {
+  color: #fbbf24 !important;
+}
+
 /* Fundo pautado estilo folha de caderno */
 .bg-ruled-paper {
   background-color: #fffdf9;

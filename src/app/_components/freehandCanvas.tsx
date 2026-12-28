@@ -1,13 +1,19 @@
 "use client";
 
-import React, { useRef, useState, useEffect, useCallback } from "react";
+import React, { useRef, useState, useEffect, useCallback, useMemo } from "react";
+import { createPortal } from "react-dom";
 import {
   Eraser,
   Hand,
   Highlighter,
+  Maximize2,
+  Minimize2,
+  PanelTopClose,
+  PanelTopOpen,
   PenTool,
   Redo2,
   RotateCcw,
+  Save,
   Trash2,
   Undo2,
   ZoomIn,
@@ -18,6 +24,9 @@ import { Stroke, StrokePoint, StrokeTool } from "../_lib/noteContentFormat";
 interface FreehandCanvasProps {
   strokes: Stroke[];
   onChange: (strokes: Stroke[]) => void;
+  title?: string;
+  onSave?: () => void | Promise<void>;
+  saving?: boolean;
 }
 
 type ActiveTool = StrokeTool;
@@ -39,9 +48,24 @@ const STROKE_SIZES = [
 // Coordenadas normalizadas em uma folha base de 1000 x 620
 const LOGICAL_WIDTH = 1000;
 const LOGICAL_HEIGHT = 620;
-const MIN_ZOOM = 0.5;
+const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 2.5;
 const ZOOM_STEP = 0.25;
+const CONTENT_MARGIN = 80;
+const MAX_CANVAS_DIM = 4096;
+const MAX_CANVAS_PIXELS = 12_000_000;
+
+function getEffectiveDpr(displayWidth: number, displayHeight: number): number {
+  const dpr = window.devicePixelRatio || 1;
+  const maxByDim = Math.min(
+    MAX_CANVAS_DIM / Math.max(1, displayWidth),
+    MAX_CANVAS_DIM / Math.max(1, displayHeight)
+  );
+  const maxByArea = Math.sqrt(
+    MAX_CANVAS_PIXELS / Math.max(1, displayWidth * displayHeight)
+  );
+  return Math.max(0.5, Math.min(dpr, maxByDim, maxByArea));
+}
 
 function resolveStrokeColor(color: string, isDark: boolean): string {
   if (color === "ink") {
@@ -182,6 +206,9 @@ function drawStroke(
 export default function FreehandCanvas({
   strokes,
   onChange,
+  title,
+  onSave,
+  saving = false,
 }: FreehandCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const committedCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -196,6 +223,19 @@ export default function FreehandCanvas({
   const [stylusDetected, setStylusDetected] = useState<boolean>(false);
   const [paperStyle, setPaperStyle] = useState<"ruled" | "dots">("ruled");
   const [zoom, setZoom] = useState<number>(1);
+  const [viewportSize, setViewportSize] = useState<{
+    width: number;
+    height: number;
+  }>({ width: 0, height: 0 });
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [toolbarHidden, setToolbarHidden] = useState<boolean>(false);
+  const [isMounted, setIsMounted] = useState<boolean>(false);
+
+  const enteredNativeFullscreenRef = useRef<boolean>(false);
+  const logicalSizeRef = useRef<{ width: number; height: number }>({
+    width: LOGICAL_WIDTH,
+    height: LOGICAL_HEIGHT,
+  });
 
   const [redoStack, setRedoStack] = useState<Stroke[][]>([]);
   const [history, setHistory] = useState<Stroke[][]>([]);
@@ -219,8 +259,40 @@ export default function FreehandCanvas({
     strokes: Stroke[] | null;
     width: number;
     height: number;
+    logicalWidth: number;
+    logicalHeight: number;
     isDark: boolean;
-  }>({ strokes: null, width: 0, height: 0, isDark: false });
+  }>({
+    strokes: null,
+    width: 0,
+    height: 0,
+    logicalWidth: LOGICAL_WIDTH,
+    logicalHeight: LOGICAL_HEIGHT,
+    isDark: false,
+  });
+
+  const contentBounds = useMemo(() => {
+    let maxX = LOGICAL_WIDTH;
+    let maxY = LOGICAL_HEIGHT;
+    for (const s of strokes) {
+      for (const pt of s.points) {
+        if (pt.x + CONTENT_MARGIN > maxX) maxX = pt.x + CONTENT_MARGIN;
+        if (pt.y + CONTENT_MARGIN > maxY) maxY = pt.y + CONTENT_MARGIN;
+      }
+    }
+    return { width: maxX, height: maxY };
+  }, [strokes]);
+
+  const vpW = viewportSize.width > 0 ? viewportSize.width : LOGICAL_WIDTH;
+  const vpH = viewportSize.height > 0 ? viewportSize.height : LOGICAL_HEIGHT;
+  const baseScale = vpW / LOGICAL_WIDTH;
+  const scale = baseScale * zoom;
+  const logicalWidth = Math.max(contentBounds.width, vpW / scale);
+  const logicalHeight = Math.max(contentBounds.height, vpH / scale);
+  const sheetWidthPx = Math.max(vpW, Math.round(logicalWidth * scale));
+  const sheetHeightPx = Math.max(vpH, Math.round(logicalHeight * scale));
+
+  logicalSizeRef.current = { width: logicalWidth, height: logicalHeight };
 
   const onChangeRef = useRef(onChange);
   const penOnlyRef = useRef(penOnly);
@@ -248,7 +320,6 @@ export default function FreehandCanvas({
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      const dpr = window.devicePixelRatio || 1;
       const displayWidth = canvas.clientWidth;
       const displayHeight = canvas.clientHeight;
       if (displayWidth === 0 || displayHeight === 0) return;
@@ -261,9 +332,11 @@ export default function FreehandCanvas({
       }
 
       if (live) {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        const scaleX = displayWidth / LOGICAL_WIDTH;
-        const scaleY = displayHeight / LOGICAL_HEIGHT;
+        const effectiveDpr = getEffectiveDpr(displayWidth, displayHeight);
+        ctx.setTransform(effectiveDpr, 0, 0, effectiveDpr, 0, 0);
+        const { width: logicalW, height: logicalH } = logicalSizeRef.current;
+        const scaleX = displayWidth / logicalW;
+        const scaleY = displayHeight / logicalH;
         const isDark = document.documentElement.classList.contains("dark");
         drawStroke(ctx, live, scaleX, scaleY, isDark);
       }
@@ -277,13 +350,14 @@ export default function FreehandCanvas({
       const committed = getCommittedCanvas();
       if (!canvas || !committed) return;
 
-      const dpr = window.devicePixelRatio || 1;
       const displayWidth = canvas.clientWidth;
       const displayHeight = canvas.clientHeight;
       if (displayWidth === 0 || displayHeight === 0) return;
 
-      const targetW = Math.round(displayWidth * dpr);
-      const targetH = Math.round(displayHeight * dpr);
+      const effectiveDpr = getEffectiveDpr(displayWidth, displayHeight);
+      const targetW = Math.round(displayWidth * effectiveDpr);
+      const targetH = Math.round(displayHeight * effectiveDpr);
+      const { width: logicalW, height: logicalH } = logicalSizeRef.current;
       const isDark = document.documentElement.classList.contains("dark");
 
       const sizeChanged =
@@ -299,6 +373,8 @@ export default function FreehandCanvas({
         meta.strokes === strokesToDraw &&
         meta.width === targetW &&
         meta.height === targetH &&
+        meta.logicalWidth === logicalW &&
+        meta.logicalHeight === logicalH &&
         meta.isDark === isDark
       ) {
         compositeFrame(currentStrokeRef.current);
@@ -317,11 +393,11 @@ export default function FreehandCanvas({
       const cctx = committed.getContext("2d");
       if (!cctx) return;
 
-      cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cctx.setTransform(effectiveDpr, 0, 0, effectiveDpr, 0, 0);
       cctx.clearRect(0, 0, displayWidth, displayHeight);
 
-      const scaleX = displayWidth / LOGICAL_WIDTH;
-      const scaleY = displayHeight / LOGICAL_HEIGHT;
+      const scaleX = displayWidth / logicalW;
+      const scaleY = displayHeight / logicalH;
 
       for (const s of strokesToDraw) {
         drawStroke(cctx, s, scaleX, scaleY, isDark);
@@ -331,6 +407,8 @@ export default function FreehandCanvas({
         strokes: strokesToDraw,
         width: targetW,
         height: targetH,
+        logicalWidth: logicalW,
+        logicalHeight: logicalH,
         isDark,
       };
 
@@ -345,13 +423,14 @@ export default function FreehandCanvas({
       const committed = getCommittedCanvas();
       if (!canvas || !committed) return;
 
-      const dpr = window.devicePixelRatio || 1;
       const displayWidth = canvas.clientWidth;
       const displayHeight = canvas.clientHeight;
       if (displayWidth === 0 || displayHeight === 0) return;
 
-      const targetW = Math.round(displayWidth * dpr);
-      const targetH = Math.round(displayHeight * dpr);
+      const effectiveDpr = getEffectiveDpr(displayWidth, displayHeight);
+      const targetW = Math.round(displayWidth * effectiveDpr);
+      const targetH = Math.round(displayHeight * effectiveDpr);
+      const { width: logicalW, height: logicalH } = logicalSizeRef.current;
       if (
         canvas.width !== targetW ||
         canvas.height !== targetH ||
@@ -366,16 +445,18 @@ export default function FreehandCanvas({
       if (!cctx) return;
 
       const isDark = document.documentElement.classList.contains("dark");
-      const scaleX = displayWidth / LOGICAL_WIDTH;
-      const scaleY = displayHeight / LOGICAL_HEIGHT;
+      const scaleX = displayWidth / logicalW;
+      const scaleY = displayHeight / logicalH;
 
-      cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cctx.setTransform(effectiveDpr, 0, 0, effectiveDpr, 0, 0);
       drawStroke(cctx, stroke, scaleX, scaleY, isDark);
 
       renderedMetaRef.current = {
         strokes: nextStrokes,
         width: targetW,
         height: targetH,
+        logicalWidth: logicalW,
+        logicalHeight: logicalH,
         isDark,
       };
 
@@ -417,7 +498,7 @@ export default function FreehandCanvas({
       const canvas = canvasRef.current;
       if (!canvas) return;
       const rect = canvasRectRef.current ?? canvas.getBoundingClientRect();
-      const scaleX = rect.width / LOGICAL_WIDTH;
+      const scaleX = rect.width / logicalSizeRef.current.width;
       const diameter = Math.max(8, sizeRef.current * 3.2 * scaleX);
       const radius = diameter / 2;
       el.style.display = "block";
@@ -437,8 +518,47 @@ export default function FreehandCanvas({
   }, [activeTool, hideEraserCursor]);
 
   useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+
+    const measure = () => {
+      const w = viewport.clientWidth;
+      const h = viewport.clientHeight;
+      setViewportSize((prev) =>
+        prev.width === w && prev.height === h ? prev : { width: w, height: h }
+      );
+    };
+
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(viewport);
+
+    return () => {
+      ro.disconnect();
+    };
+  }, [isFullscreen, toolbarHidden]);
+
+  useEffect(() => {
     rebuildCommittedCanvas(strokes);
-  }, [strokes, zoom, rebuildCommittedCanvas]);
+  }, [
+    strokes,
+    zoom,
+    isFullscreen,
+    logicalWidth,
+    logicalHeight,
+    rebuildCommittedCanvas,
+  ]);
+
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(() => {
+      rebuildCommittedCanvas(strokesRef.current, true);
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [isFullscreen, toolbarHidden, rebuildCommittedCanvas]);
 
   // Bloqueio nativo non-passive para evitar scroll/seleção/callout durante escrita com caneta/toque
   useEffect(() => {
@@ -458,7 +578,7 @@ export default function FreehandCanvas({
       canvas.removeEventListener("touchstart", preventTouch);
       canvas.removeEventListener("touchmove", preventTouch);
     };
-  }, []);
+  }, [isFullscreen]);
 
   useEffect(() => {
     const sheet = sheetRef.current;
@@ -484,7 +604,7 @@ export default function FreehandCanvas({
       ro.disconnect();
       mo.disconnect();
     };
-  }, [rebuildCommittedCanvas]);
+  }, [isFullscreen, rebuildCommittedCanvas]);
 
   const markPenActivity = useCallback(() => {
     lastPenActivityAtRef.current = performance.now();
@@ -560,6 +680,106 @@ export default function FreehandCanvas({
     }
   }, []);
 
+  const resetActiveInteractions = useCallback(() => {
+    cancelScheduledPaint();
+    if (panStateRef.current) {
+      endPanByPointerId(panStateRef.current.pointerId);
+      panStateRef.current = null;
+    }
+    if (isDrawingRef.current && activePointerIdRef.current !== null) {
+      finalizeStrokeByPointerId(activePointerIdRef.current);
+    }
+    canvasRectRef.current = null;
+    hideEraserCursor();
+  }, [
+    cancelScheduledPaint,
+    endPanByPointerId,
+    finalizeStrokeByPointerId,
+    hideEraserCursor,
+  ]);
+
+  const enterFullscreen = useCallback(() => {
+    resetActiveInteractions();
+    setIsFullscreen(true);
+    setToolbarHidden(false);
+
+    if (
+      typeof document !== "undefined" &&
+      document.documentElement.requestFullscreen &&
+      !document.fullscreenElement
+    ) {
+      document.documentElement
+        .requestFullscreen()
+        .then(() => {
+          enteredNativeFullscreenRef.current = true;
+        })
+        .catch(() => {
+          enteredNativeFullscreenRef.current = false;
+        });
+    }
+  }, [resetActiveInteractions]);
+
+  const exitFullscreen = useCallback(() => {
+    resetActiveInteractions();
+    setIsFullscreen(false);
+    setToolbarHidden(false);
+
+    if (
+      typeof document !== "undefined" &&
+      document.fullscreenElement &&
+      enteredNativeFullscreenRef.current
+    ) {
+      enteredNativeFullscreenRef.current = false;
+      document.exitFullscreen().catch(() => {
+        // Ignora erro ao sair do fullscreen nativo
+      });
+    }
+  }, [resetActiveInteractions]);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") {
+        exitFullscreen();
+      }
+    };
+
+    const handleFullscreenChange = () => {
+      if (!document.fullscreenElement && enteredNativeFullscreenRef.current) {
+        enteredNativeFullscreenRef.current = false;
+        resetActiveInteractions();
+        setIsFullscreen(false);
+        setToolbarHidden(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+    };
+  }, [isFullscreen, exitFullscreen, resetActiveInteractions]);
+
+  useEffect(() => {
+    return () => {
+      if (
+        typeof document !== "undefined" &&
+        enteredNativeFullscreenRef.current &&
+        document.fullscreenElement
+      ) {
+        enteredNativeFullscreenRef.current = false;
+        document.exitFullscreen().catch(() => {});
+      }
+    };
+  }, []);
+
   // Garante finalização confiável mesmo se o ponteiro sair do canvas ou a captura falhar
   useEffect(() => {
     const handleWindowPointerUp = (ev: PointerEvent) => {
@@ -615,8 +835,9 @@ export default function FreehandCanvas({
     ev: { clientX: number; clientY: number; pointerType: string; pressure: number },
     rect: DOMRect
   ): StrokePoint => {
-    const x = ((ev.clientX - rect.left) / rect.width) * LOGICAL_WIDTH;
-    const y = ((ev.clientY - rect.top) / rect.height) * LOGICAL_HEIGHT;
+    const { width: logicalW, height: logicalH } = logicalSizeRef.current;
+    const x = ((ev.clientX - rect.left) / rect.width) * logicalW;
+    const y = ((ev.clientY - rect.top) / rect.height) * logicalH;
     const p =
       ev.pointerType === "pen" && ev.pressure > 0 ? Math.min(1, ev.pressure) : 0.5;
     return {
@@ -854,265 +1075,428 @@ export default function FreehandCanvas({
     onChange([]);
   };
 
-  return (
-    <div className="space-y-3">
-      {/* Barra de ferramentas da caneta */}
-      <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[#FAF6EE] dark:bg-[#1B1B1F] border-2 border-stone-900 dark:border-stone-200 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000]">
-        {/* Ferramentas principais */}
-        <div className="flex flex-wrap items-center gap-1.5">
+  const toolbarContent = (
+    <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[#FAF6EE] dark:bg-[#1B1B1F] border-2 border-stone-900 dark:border-stone-200 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000]">
+      {/* Título compacto em tela cheia */}
+      {isFullscreen && title && (
+        <span
+          title={title}
+          className="hidden md:inline-block max-w-[200px] truncate px-2 py-1 text-xs font-extrabold text-stone-800 dark:text-stone-100 border-r-2 border-dashed border-stone-300 dark:border-stone-600 pr-3"
+        >
+          {title}
+        </span>
+      )}
+
+      {/* Ferramentas principais */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => setActiveTool("pen")}
+          title="Caneta"
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold border-2 transition-all ${
+            activeTool === "pen"
+              ? "bg-sky-200 dark:bg-sky-400 text-stone-900 border-stone-900 dark:border-stone-100 shadow-[2px_2px_0px_#1c1917]"
+              : "bg-[#FFFDF9] dark:bg-[#26262D] text-stone-700 dark:text-stone-200 border-stone-900/30 dark:border-stone-600 hover:border-stone-900 dark:hover:border-stone-200"
+          }`}
+        >
+          <PenTool size={14} />
+          <span>Caneta</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTool("highlighter")}
+          title="Marca-texto"
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold border-2 transition-all ${
+            activeTool === "highlighter"
+              ? "bg-amber-200 dark:bg-amber-400 text-stone-900 border-stone-900 dark:border-stone-100 shadow-[2px_2px_0px_#1c1917]"
+              : "bg-[#FFFDF9] dark:bg-[#26262D] text-stone-700 dark:text-stone-200 border-stone-900/30 dark:border-stone-600 hover:border-stone-900 dark:hover:border-stone-200"
+          }`}
+        >
+          <Highlighter size={14} />
+          <span>Marca-texto</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTool("eraser")}
+          title="Borracha (apaga apenas a região onde você passa — use Fina/Média/Grossa para ajustar o tamanho)"
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold border-2 transition-all ${
+            activeTool === "eraser"
+              ? "bg-rose-200 dark:bg-rose-400 text-stone-900 border-stone-900 dark:border-stone-100 shadow-[2px_2px_0px_#1c1917]"
+              : "bg-[#FFFDF9] dark:bg-[#26262D] text-stone-700 dark:text-stone-200 border-stone-900/30 dark:border-stone-600 hover:border-stone-900 dark:hover:border-stone-200"
+          }`}
+        >
+          <Eraser size={14} />
+          <span>Borracha</span>
+        </button>
+      </div>
+
+      {/* Cores */}
+      <div className="flex items-center gap-1.5 px-1">
+        {COLOR_SWATCHES.map((swatch) => (
           <button
+            key={swatch.id}
             type="button"
-            onClick={() => setActiveTool("pen")}
-            title="Caneta"
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold border-2 transition-all ${
-              activeTool === "pen"
-                ? "bg-sky-200 dark:bg-sky-400 text-stone-900 border-stone-900 dark:border-stone-100 shadow-[2px_2px_0px_#1c1917]"
-                : "bg-[#FFFDF9] dark:bg-[#26262D] text-stone-700 dark:text-stone-200 border-stone-900/30 dark:border-stone-600 hover:border-stone-900 dark:hover:border-stone-200"
+            aria-label={`Cor ${swatch.label}`}
+            title={swatch.label}
+            onClick={() => {
+              setColor(swatch.id);
+              if (activeTool === "eraser") setActiveTool("pen");
+            }}
+            className={`w-6 h-6 rounded-full border-2 transition-transform ${
+              swatch.previewClass
+            } ${
+              color === swatch.id && activeTool !== "eraser"
+                ? "border-stone-900 dark:border-white scale-110 ring-2 ring-amber-400"
+                : "border-stone-900/50 dark:border-stone-400 hover:scale-105"
+            }`}
+          />
+        ))}
+      </div>
+
+      {/* Espessura */}
+      <div className="flex items-center gap-1">
+        {STROKE_SIZES.map((s) => (
+          <button
+            key={s.value}
+            type="button"
+            onClick={() => setSize(s.value)}
+            title={`Espessura ${s.label}`}
+            className={`px-2 py-1 rounded-md text-[11px] font-extrabold border-2 transition-all ${
+              size === s.value
+                ? "bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 border-stone-900 dark:border-stone-100"
+                : "bg-[#FFFDF9] dark:bg-[#26262D] text-stone-700 dark:text-stone-300 border-stone-900/30 dark:border-stone-600"
             }`}
           >
-            <PenTool size={14} />
-            <span>Caneta</span>
+            {s.label}
           </button>
+        ))}
+      </div>
 
-          <button
-            type="button"
-            onClick={() => setActiveTool("highlighter")}
-            title="Marca-texto"
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold border-2 transition-all ${
-              activeTool === "highlighter"
-                ? "bg-amber-200 dark:bg-amber-400 text-stone-900 border-stone-900 dark:border-stone-100 shadow-[2px_2px_0px_#1c1917]"
-                : "bg-[#FFFDF9] dark:bg-[#26262D] text-stone-700 dark:text-stone-200 border-stone-900/30 dark:border-stone-600 hover:border-stone-900 dark:hover:border-stone-200"
-            }`}
-          >
-            <Highlighter size={14} />
-            <span>Marca-texto</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTool("eraser")}
-            title="Borracha (apaga apenas a região onde você passa — use Fina/Média/Grossa para ajustar o tamanho)"
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold border-2 transition-all ${
-              activeTool === "eraser"
-                ? "bg-rose-200 dark:bg-rose-400 text-stone-900 border-stone-900 dark:border-stone-100 shadow-[2px_2px_0px_#1c1917]"
-                : "bg-[#FFFDF9] dark:bg-[#26262D] text-stone-700 dark:text-stone-200 border-stone-900/30 dark:border-stone-600 hover:border-stone-900 dark:hover:border-stone-200"
-            }`}
-          >
-            <Eraser size={14} />
-            <span>Borracha</span>
-          </button>
-        </div>
-
-        {/* Cores */}
-        <div className="flex items-center gap-1.5 px-1">
-          {COLOR_SWATCHES.map((swatch) => (
-            <button
-              key={swatch.id}
-              type="button"
-              aria-label={`Cor ${swatch.label}`}
-              title={swatch.label}
-              onClick={() => {
-                setColor(swatch.id);
-                if (activeTool === "eraser") setActiveTool("pen");
-              }}
-              className={`w-6 h-6 rounded-full border-2 transition-transform ${
-                swatch.previewClass
-              } ${
-                color === swatch.id && activeTool !== "eraser"
-                  ? "border-stone-900 dark:border-white scale-110 ring-2 ring-amber-400"
-                  : "border-stone-900/50 dark:border-stone-400 hover:scale-105"
-              }`}
-            />
-          ))}
-        </div>
-
-        {/* Espessura */}
-        <div className="flex items-center gap-1">
-          {STROKE_SIZES.map((s) => (
-            <button
-              key={s.value}
-              type="button"
-              onClick={() => setSize(s.value)}
-              title={`Espessura ${s.label}`}
-              className={`px-2 py-1 rounded-md text-[11px] font-extrabold border-2 transition-all ${
-                size === s.value
-                  ? "bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 border-stone-900 dark:border-stone-100"
-                  : "bg-[#FFFDF9] dark:bg-[#26262D] text-stone-700 dark:text-stone-300 border-stone-900/30 dark:border-stone-600"
-              }`}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Controles de Zoom */}
-        <div className="flex items-center gap-1 bg-[#FFFDF9] dark:bg-[#26262D] px-1.5 py-1 rounded-lg border-2 border-stone-900/40 dark:border-stone-500">
-          <button
-            type="button"
-            onClick={handleZoomOut}
-            disabled={zoom <= MIN_ZOOM}
-            title="Diminuir zoom (ver mais espaço)"
-            aria-label="Diminuir zoom"
-            className="p-1 rounded hover:bg-stone-200 dark:hover:bg-stone-700 disabled:opacity-40"
-          >
-            <ZoomOut size={14} />
-          </button>
+      {/* Controles de Zoom */}
+      <div className="flex items-center gap-1 bg-[#FFFDF9] dark:bg-[#26262D] px-1.5 py-1 rounded-lg border-2 border-stone-900/40 dark:border-stone-500">
+        <button
+          type="button"
+          onClick={handleZoomOut}
+          disabled={zoom <= MIN_ZOOM}
+          title="Diminuir zoom (ver mais espaço)"
+          aria-label="Diminuir zoom"
+          className="p-1 rounded hover:bg-stone-200 dark:hover:bg-stone-700 disabled:opacity-40"
+        >
+          <ZoomOut size={14} />
+        </button>
+        <button
+          type="button"
+          onClick={handleZoomReset}
+          title="Resetar zoom para 100%"
+          className="px-1.5 text-[11px] font-extrabold text-stone-800 dark:text-stone-100 min-w-[42px] text-center"
+        >
+          {Math.round(zoom * 100)}%
+        </button>
+        <button
+          type="button"
+          onClick={handleZoomIn}
+          disabled={zoom >= MAX_ZOOM}
+          title="Aumentar zoom (mais precisão)"
+          aria-label="Aumentar zoom"
+          className="p-1 rounded hover:bg-stone-200 dark:hover:bg-stone-700 disabled:opacity-40"
+        >
+          <ZoomIn size={14} />
+        </button>
+        {zoom !== 1 && (
           <button
             type="button"
             onClick={handleZoomReset}
-            title="Resetar zoom para 100%"
-            className="px-1.5 text-[11px] font-extrabold text-stone-800 dark:text-stone-100 min-w-[42px] text-center"
+            title="Voltar para 100%"
+            aria-label="Resetar zoom"
+            className="p-1 rounded hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-600 dark:text-stone-300"
           >
-            {Math.round(zoom * 100)}%
+            <RotateCcw size={12} />
           </button>
-          <button
-            type="button"
-            onClick={handleZoomIn}
-            disabled={zoom >= MAX_ZOOM}
-            title="Aumentar zoom (mais precisão)"
-            aria-label="Aumentar zoom"
-            className="p-1 rounded hover:bg-stone-200 dark:hover:bg-stone-700 disabled:opacity-40"
-          >
-            <ZoomIn size={14} />
-          </button>
-          {zoom !== 1 && (
-            <button
-              type="button"
-              onClick={handleZoomReset}
-              title="Voltar para 100%"
-              aria-label="Resetar zoom"
-              className="p-1 rounded hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-600 dark:text-stone-300"
-            >
-              <RotateCcw size={12} />
-            </button>
-          )}
-        </div>
-
-        {/* Palm Rejection + Fundo + Undo/Redo/Limpar */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setPenOnly((prev) => !prev)}
-            title="Ignora toques de dedo/palma para desenhar e permite rolar a folha com o dedo — ideal para Apple Pencil e S Pen"
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-extrabold border-2 transition-all ${
-              penOnly
-                ? "bg-emerald-200 dark:bg-emerald-400 text-stone-900 border-stone-900 dark:border-stone-100 shadow-[2px_2px_0px_#1c1917]"
-                : "bg-[#FFFDF9] dark:bg-[#26262D] text-stone-700 dark:text-stone-200 border-stone-900/30 dark:border-stone-600 hover:border-stone-900"
-            }`}
-          >
-            <Hand size={14} />
-            <span>{penOnly ? "Só Caneta" : "Caneta + Toque"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              setPaperStyle((prev) => (prev === "ruled" ? "dots" : "ruled"))
-            }
-            title="Alternar estilo da folha (pautada / pontilhada)"
-            className="px-2.5 py-1.5 rounded-lg text-xs font-extrabold border-2 bg-[#FFFDF9] dark:bg-[#26262D] text-stone-700 dark:text-stone-200 border-stone-900/30 dark:border-stone-600 hover:border-stone-900"
-          >
-            {paperStyle === "ruled" ? "Pautada" : "Pontilhada"}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleUndo}
-            disabled={history.length === 0}
-            title="Desfazer"
-            className="p-1.5 rounded-lg border-2 bg-[#FFFDF9] dark:bg-[#26262D] text-stone-800 dark:text-stone-100 border-stone-900/40 dark:border-stone-500 disabled:opacity-40 hover:border-stone-900"
-          >
-            <Undo2 size={15} />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleRedo}
-            disabled={redoStack.length === 0}
-            title="Refazer"
-            className="p-1.5 rounded-lg border-2 bg-[#FFFDF9] dark:bg-[#26262D] text-stone-800 dark:text-stone-100 border-stone-900/40 dark:border-stone-500 disabled:opacity-40 hover:border-stone-900"
-          >
-            <Redo2 size={15} />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleClear}
-            disabled={strokes.length === 0}
-            title="Limpar folha"
-            className="p-1.5 rounded-lg border-2 bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border-stone-900/40 dark:border-stone-500 disabled:opacity-40 hover:bg-rose-200"
-          >
-            <Trash2 size={15} />
-          </button>
-        </div>
+        )}
       </div>
 
-      {/* Viewport rolável com suporte a zoom */}
-      <div
-        ref={viewportRef}
-        onWheel={handleWheel}
-        onScroll={handleViewportScroll}
-        className="w-full max-h-[540px] overflow-auto rounded-xl border-2 border-stone-900 dark:border-stone-200 shadow-[4px_4px_0px_#1c1917] dark:shadow-[4px_4px_0px_#000] bg-stone-200/70 dark:bg-[#141418] p-2 sm:p-3"
-      >
-        <div
-          ref={sheetRef}
-          style={{
-            width: `${Math.round(zoom * 100)}%`,
-            minWidth: zoom < 1 ? undefined : "100%",
-          }}
-          className={`relative mx-auto aspect-[1000/620] min-h-[360px] rounded-lg border border-stone-900/20 dark:border-stone-600/40 overflow-hidden select-none transition-[width] duration-150 ${
-            paperStyle === "ruled" ? "bg-ruled-paper" : "bg-sketch-grid"
+      {/* Palm Rejection + Fundo + Undo/Redo/Limpar + Tela Cheia */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => setPenOnly((prev) => !prev)}
+          title="Ignora toques de dedo/palma para desenhar e permite rolar a folha com o dedo — ideal para Apple Pencil e S Pen"
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-extrabold border-2 transition-all ${
+            penOnly
+              ? "bg-emerald-200 dark:bg-emerald-400 text-stone-900 border-stone-900 dark:border-stone-100 shadow-[2px_2px_0px_#1c1917]"
+              : "bg-[#FFFDF9] dark:bg-[#26262D] text-stone-700 dark:text-stone-200 border-stone-900/30 dark:border-stone-600 hover:border-stone-900"
           }`}
         >
-          <canvas
-            ref={canvasRef}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
-            onPointerLeave={hideEraserCursor}
-            onContextMenu={(e) => e.preventDefault()}
-            onDragStart={(e) => e.preventDefault()}
-            style={{
-              touchAction: "none",
-              userSelect: "none",
-              WebkitUserSelect: "none",
-              WebkitTouchCallout: "none",
-            }}
-            className={`w-full h-full block ${
-              activeTool === "eraser" ? "cursor-none" : "cursor-crosshair"
-            }`}
-          />
+          <Hand size={14} />
+          <span>{penOnly ? "Só Caneta" : "Caneta + Toque"}</span>
+        </button>
 
-          <div
-            ref={eraserCursorRef}
-            aria-hidden="true"
-            style={{ display: "none", left: 0, top: 0 }}
-            className="pointer-events-none absolute rounded-full border-2 border-rose-500 bg-rose-200/30 dark:border-rose-400 dark:bg-rose-400/20 will-change-transform"
-          />
+        <button
+          type="button"
+          onClick={() =>
+            setPaperStyle((prev) => (prev === "ruled" ? "dots" : "ruled"))
+          }
+          title="Alternar estilo da folha (pautada / pontilhada)"
+          className="px-2.5 py-1.5 rounded-lg text-xs font-extrabold border-2 bg-[#FFFDF9] dark:bg-[#26262D] text-stone-700 dark:text-stone-200 border-stone-900/30 dark:border-stone-600 hover:border-stone-900"
+        >
+          {paperStyle === "ruled" ? "Pautada" : "Pontilhada"}
+        </button>
 
-          {strokes.length === 0 && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6 text-center">
-              <p className="font-edu text-2xl text-stone-400 dark:text-stone-500">
-                Use sua caneta de tablet, dedo ou mouse para escrever livremente aqui...
-              </p>
-            </div>
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={handleUndo}
+          disabled={history.length === 0}
+          title="Desfazer"
+          aria-label="Desfazer"
+          className="p-1.5 rounded-lg border-2 bg-[#FFFDF9] dark:bg-[#26262D] text-stone-800 dark:text-stone-100 border-stone-900/40 dark:border-stone-500 disabled:opacity-40 hover:border-stone-900"
+        >
+          <Undo2 size={15} />
+        </button>
+
+        <button
+          type="button"
+          onClick={handleRedo}
+          disabled={redoStack.length === 0}
+          title="Refazer"
+          aria-label="Refazer"
+          className="p-1.5 rounded-lg border-2 bg-[#FFFDF9] dark:bg-[#26262D] text-stone-800 dark:text-stone-100 border-stone-900/40 dark:border-stone-500 disabled:opacity-40 hover:border-stone-900"
+        >
+          <Redo2 size={15} />
+        </button>
+
+        <button
+          type="button"
+          onClick={handleClear}
+          disabled={strokes.length === 0}
+          title="Limpar folha"
+          aria-label="Limpar folha"
+          className="p-1.5 rounded-lg border-2 bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border-stone-900/40 dark:border-stone-500 disabled:opacity-40 hover:bg-rose-200"
+        >
+          <Trash2 size={15} />
+        </button>
+
+        {!isFullscreen ? (
+          <button
+            type="button"
+            onClick={enterFullscreen}
+            title="Expandir para tela cheia"
+            aria-label="Tela cheia"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-extrabold border-2 bg-amber-100 hover:bg-amber-200 dark:bg-amber-400/25 dark:hover:bg-amber-400 text-stone-900 dark:text-amber-100 dark:hover:text-stone-900 border-stone-900 dark:border-stone-200 shadow-[2px_2px_0px_#1c1917] dark:shadow-[2px_2px_0px_#000] transition-all"
+          >
+            <Maximize2 size={14} />
+            <span>Tela cheia</span>
+          </button>
+        ) : (
+          <>
+            {onSave && (
+              <button
+                type="button"
+                onClick={onSave}
+                disabled={saving}
+                title="Salvar nota (Ctrl + S)"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-extrabold border-2 bg-sky-200 hover:bg-sky-300 dark:bg-sky-400 dark:hover:bg-sky-300 text-stone-900 border-stone-900 dark:border-stone-100 shadow-[2px_2px_0px_#1c1917] disabled:opacity-50 transition-all"
+              >
+                <Save size={14} />
+                <span>{saving ? "Salvando..." : "Salvar"}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setToolbarHidden(true)}
+              title="Ocultar barra de ferramentas"
+              aria-label="Ocultar barra"
+              className="p-1.5 rounded-lg border-2 bg-[#FFFDF9] dark:bg-[#26262D] text-stone-800 dark:text-stone-100 border-stone-900/40 dark:border-stone-500 hover:border-stone-900"
+            >
+              <PanelTopClose size={15} />
+            </button>
+
+            <button
+              type="button"
+              onClick={exitFullscreen}
+              title="Sair da tela cheia (Esc)"
+              aria-label="Sair da tela cheia"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-extrabold border-2 bg-amber-200 hover:bg-amber-300 dark:bg-amber-400 dark:hover:bg-amber-300 text-stone-900 border-stone-900 dark:border-stone-100 shadow-[2px_2px_0px_#1c1917] transition-all"
+            >
+              <Minimize2 size={14} />
+              <span>Sair</span>
+            </button>
+          </>
+        )}
       </div>
+    </div>
+  );
 
-      {/* Dica de status da caneta e zoom */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-stone-500 dark:text-stone-400">
-        <span>
-          {stylusDetected
-            ? "Caneta detectada — pressão ativa. Use o zoom ou adicione sub-notas para mais espaço."
-            : "Use o zoom (ou Ctrl + Scroll) para ampliar/reduzir a folha; no modo Só Caneta o dedo rola a página."}
-        </span>
-        <span>
-          {strokes.length} traço{strokes.length !== 1 ? "s" : ""} · Zoom{" "}
-          {Math.round(zoom * 100)}%
-        </span>
+  const lineStep = Math.max(10, Math.round(32 * scale * 10) / 10);
+  const dotStep = Math.max(8, Math.round(22 * scale * 10) / 10);
+  const dotRadius = Math.max(0.8, Math.min(2.2, 1.25 * scale));
+  const paperBackgroundStyle: React.CSSProperties =
+    paperStyle === "ruled"
+      ? {
+          backgroundImage: `repeating-linear-gradient(to bottom, transparent 0px, transparent ${Math.max(
+            9,
+            lineStep - 1
+          )}px, var(--paper-line) ${Math.max(
+            9,
+            lineStep - 1
+          )}px, var(--paper-line) ${lineStep}px)`,
+        }
+      : {
+          backgroundImage: `radial-gradient(var(--paper-dot) ${dotRadius}px, transparent ${dotRadius}px)`,
+          backgroundSize: `${dotStep}px ${dotStep}px`,
+        };
+
+  const canvasViewport = (
+    <div
+      ref={viewportRef}
+      onWheel={handleWheel}
+      onScroll={handleViewportScroll}
+      className={
+        isFullscreen
+          ? "flex-1 min-h-0 w-full overflow-auto rounded-xl border-2 border-stone-900 dark:border-stone-200 shadow-[4px_4px_0px_#1c1917] dark:shadow-[4px_4px_0px_#000] bg-[#fffdf9] dark:bg-[#1f1f24] p-0"
+          : "w-full h-[460px] sm:h-[520px] overflow-auto rounded-xl border-2 border-stone-900 dark:border-stone-200 shadow-[4px_4px_0px_#1c1917] dark:shadow-[4px_4px_0px_#000] bg-[#fffdf9] dark:bg-[#1f1f24] p-0"
+      }
+    >
+      <div
+        ref={sheetRef}
+        style={{
+          width: `${sheetWidthPx}px`,
+          height: `${sheetHeightPx}px`,
+          ...paperBackgroundStyle,
+        }}
+        className={`relative overflow-hidden select-none ${
+          paperStyle === "ruled"
+            ? "bg-[#fffdf9] dark:bg-[#1f1f24] [--paper-line:#e7dfd1] dark:[--paper-line:#2f2f38]"
+            : "bg-[#faf6ee] dark:bg-[#161619] [--paper-dot:#d6cbb8] dark:[--paper-dot:#2d2d34]"
+        }`}
+      >
+        <canvas
+          ref={canvasRef}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onPointerLeave={hideEraserCursor}
+          onContextMenu={(e) => e.preventDefault()}
+          onDragStart={(e) => e.preventDefault()}
+          style={{
+            touchAction: "none",
+            userSelect: "none",
+            WebkitUserSelect: "none",
+            WebkitTouchCallout: "none",
+          }}
+          className={`absolute inset-0 w-full h-full block ${
+            activeTool === "eraser" ? "cursor-none" : "cursor-crosshair"
+          }`}
+        />
+
+        <div
+          ref={eraserCursorRef}
+          aria-hidden="true"
+          style={{ display: "none", left: 0, top: 0 }}
+          className="pointer-events-none absolute rounded-full border-2 border-rose-500 bg-rose-200/30 dark:border-rose-400 dark:bg-rose-400/20 will-change-transform"
+        />
+
+        {strokes.length === 0 && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6 text-center">
+            <p className="font-edu text-2xl text-stone-400 dark:text-stone-500">
+              Use sua caneta de tablet, dedo ou mouse para escrever livremente aqui...
+            </p>
+          </div>
+        )}
       </div>
+    </div>
+  );
+
+  const statusBar = (
+    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-stone-500 dark:text-stone-400">
+      <span>
+        {stylusDetected
+          ? "Caneta detectada — pressão ativa. Use o zoom ou adicione sub-notas para mais espaço."
+          : "Use o zoom (ou Ctrl + Scroll) para ampliar/reduzir a folha; no modo Só Caneta o dedo rola a página."}
+      </span>
+      <span>
+        {strokes.length} traço{strokes.length !== 1 ? "s" : ""} · Zoom{" "}
+        {Math.round(zoom * 100)}%{isFullscreen ? " · Esc para sair" : ""}
+      </span>
+    </div>
+  );
+
+  if (isFullscreen && isMounted) {
+    return createPortal(
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Modo tela cheia de escrita livre"
+        className="fixed inset-0 z-[70] h-[100dvh] w-screen flex flex-col gap-2 p-2 sm:p-3 bg-[#FAF6EE] dark:bg-[#141418] text-stone-900 dark:text-stone-100 overflow-hidden"
+      >
+        {!toolbarHidden ? (
+          toolbarContent
+        ) : (
+          <div className="fixed top-3 right-3 z-20 inline-flex items-center gap-1.5 p-1.5 rounded-xl bg-[#FAF6EE]/95 dark:bg-[#1B1B1F]/95 border-2 border-stone-900 dark:border-stone-200 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000] backdrop-blur-sm">
+            <button
+              type="button"
+              onClick={() => setToolbarHidden(false)}
+              title="Mostrar barra de ferramentas"
+              aria-label="Mostrar barra"
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-extrabold border-2 bg-[#FFFDF9] dark:bg-[#26262D] text-stone-800 dark:text-stone-100 border-stone-900/40 dark:border-stone-500 hover:border-stone-900"
+            >
+              <PanelTopOpen size={14} />
+              <span className="hidden sm:inline">Barra</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={history.length === 0}
+              title="Desfazer"
+              aria-label="Desfazer"
+              className="p-1.5 rounded-lg border-2 bg-[#FFFDF9] dark:bg-[#26262D] text-stone-800 dark:text-stone-100 border-stone-900/40 dark:border-stone-500 disabled:opacity-40 hover:border-stone-900"
+            >
+              <Undo2 size={14} />
+            </button>
+
+            {onSave && (
+              <button
+                type="button"
+                onClick={onSave}
+                disabled={saving}
+                title="Salvar nota (Ctrl + S)"
+                aria-label="Salvar nota"
+                className="p-1.5 rounded-lg border-2 bg-sky-200 hover:bg-sky-300 dark:bg-sky-400 text-stone-900 border-stone-900 dark:border-stone-100 disabled:opacity-50"
+              >
+                <Save size={14} />
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={exitFullscreen}
+              title="Sair da tela cheia (Esc)"
+              aria-label="Sair da tela cheia"
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-extrabold border-2 bg-amber-200 hover:bg-amber-300 dark:bg-amber-400 text-stone-900 border-stone-900 dark:border-stone-100"
+            >
+              <Minimize2 size={14} />
+              <span className="hidden sm:inline">Sair</span>
+            </button>
+          </div>
+        )}
+
+        {canvasViewport}
+
+        {!toolbarHidden && statusBar}
+      </div>,
+      document.body
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {toolbarContent}
+      {canvasViewport}
+      {statusBar}
     </div>
   );
 }

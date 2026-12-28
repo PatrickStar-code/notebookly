@@ -76,7 +76,14 @@ function IconContainer({
   href: string;
 }) {
   const pathname = usePathname();
-  const isActive = pathname === href;
+  const isActive =
+    href === "/Main/diary"
+      ? pathname === "/Main/diary" || pathname.startsWith("/Main/diary/")
+      : href === "/Main"
+      ? pathname === "/Main" || pathname.startsWith("/Main/notebook/")
+      : href === "/Main/note"
+      ? pathname === "/Main/note" || pathname.startsWith("/Main/note/")
+      : pathname === href;
 
   return (
     <TooltipProvider>

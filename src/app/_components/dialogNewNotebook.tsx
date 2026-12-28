@@ -16,11 +16,24 @@ import CreateNewNotebook from "../_actions/createNewNotebook";
 import { useState } from "react";
 import { toast } from "react-toastify";
 import DrawnButton from "./drawnButton";
+import NotebookCover from "./notebookCover";
+import ImageUploadField from "./imageUploadField";
+import {
+  NOTEBOOK_COVER_COLORS,
+  NOTEBOOK_COVER_STYLES,
+  NOTEBOOK_ICONS,
+} from "../_constants/notebookThemes";
 import { FormDataNewNotebook, newNotebookSchema } from "../_schemas/notebook";
 
 const defaultValues: FormDataNewNotebook = {
   title: "",
+  description: "",
   image: "",
+  coverColor: "#f59e0b",
+  accentColor: "#0284c7",
+  coverStyle: "classic",
+  icon: "book",
+  category: "",
 };
 
 export function DialogNewNoteboock({ trigger }: { trigger: React.ReactNode }) {
@@ -30,11 +43,15 @@ export function DialogNewNoteboock({ trigger }: { trigger: React.ReactNode }) {
     register,
     handleSubmit,
     reset,
+    watch,
+    setValue,
     formState: { errors },
   } = useForm<FormDataNewNotebook>({
     resolver: zodResolver(newNotebookSchema),
     defaultValues,
   });
+
+  const watched = watch();
 
   async function onSubmit(data: FormDataNewNotebook) {
     const isDark = document.documentElement.classList.contains("dark");
@@ -44,11 +61,11 @@ export function DialogNewNoteboock({ trigger }: { trigger: React.ReactNode }) {
       toast.success("Caderno criado com sucesso!", {
         theme: isDark ? "dark" : "light",
       });
-      reset();
+      reset(defaultValues);
       setOpen(false);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (error: any) {
-      toast.error(error.message, {
+      toast.error(error?.message || "Erro ao criar caderno.", {
         theme: isDark ? "dark" : "light",
       });
     } finally {
@@ -59,65 +76,225 @@ export function DialogNewNoteboock({ trigger }: { trigger: React.ReactNode }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="sm:max-w-md bg-[#FFFDF9] dark:bg-[#222227] border-2 border-stone-900 dark:border-stone-200 rounded-2xl shadow-[6px_6px_0px_#1c1917] dark:shadow-[6px_6px_0px_#000] text-stone-900 dark:text-stone-100">
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto bg-[#FFFDF9] dark:bg-[#222227] border-2 border-stone-900 dark:border-stone-200 rounded-2xl shadow-[6px_6px_0px_#1c1917] dark:shadow-[6px_6px_0px_#000] text-stone-900 dark:text-stone-100">
         <DialogHeader>
           <DialogTitle className="font-edu text-3xl font-bold text-stone-900 dark:text-stone-100">
             Novo Caderno
           </DialogTitle>
           <DialogDescription className="text-stone-600 dark:text-stone-300">
-            Dê um título e uma capa opcional para o seu novo caderno.
+            Personalize a identidade visual, estilo da capa e ícone do seu caderno.
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="mt-2 flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="new-notebook-title"
-              className="text-xs font-extrabold uppercase tracking-wider text-stone-700 dark:text-stone-300"
-            >
-              Título
-            </label>
-            <input
-              id="new-notebook-title"
-              required
-              {...register("title")}
-              placeholder="Ex.: Diário de Estudos"
-              className={`text-sm w-full bg-[#FFFDF9] dark:bg-[#1B1B1F] px-3 py-2.5 rounded-lg border-2 font-semibold text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000] transition-all focus:outline-none focus:bg-white dark:focus:bg-[#232329] focus:-translate-x-[1px] focus:-translate-y-[1px] ${
-                errors.title
-                  ? "border-rose-500"
-                  : "border-stone-900 dark:border-stone-200"
-              }`}
-            />
-            {errors.title && (
-              <p className="text-rose-600 dark:text-rose-400 text-xs font-semibold">
-                {errors.title.message}
-              </p>
-            )}
+        <form onSubmit={handleSubmit(onSubmit)} className="mt-2 space-y-5">
+          {/* Preview em tempo real + Campos principais */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-start">
+            <div className="sm:col-span-5 space-y-2">
+              <span className="block text-[11px] font-extrabold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                Pré-visualização
+              </span>
+              <NotebookCover
+                title={watched.title || "Meu Caderno"}
+                category={watched.category}
+                image={watched.image}
+                coverColor={watched.coverColor}
+                accentColor={watched.accentColor}
+                coverStyle={watched.coverStyle}
+                icon={watched.icon}
+                size="preview"
+              />
+            </div>
+
+            <div className="sm:col-span-7 flex flex-col gap-3.5">
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor="new-notebook-title"
+                  className="text-xs font-extrabold uppercase tracking-wider text-stone-700 dark:text-stone-300"
+                >
+                  Título
+                </label>
+                <input
+                  id="new-notebook-title"
+                  required
+                  {...register("title")}
+                  placeholder="Ex.: Cálculo 1"
+                  className={`text-sm w-full bg-[#FFFDF9] dark:bg-[#1B1B1F] px-3 py-2 rounded-lg border-2 font-semibold text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000] transition-all focus:outline-none focus:bg-white dark:focus:bg-[#232329] ${
+                    errors.title
+                      ? "border-rose-500"
+                      : "border-stone-900 dark:border-stone-200"
+                  }`}
+                />
+                {errors.title && (
+                  <p className="text-rose-600 dark:text-rose-400 text-xs font-semibold">
+                    {errors.title.message}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor="new-notebook-category"
+                  className="text-xs font-extrabold uppercase tracking-wider text-stone-700 dark:text-stone-300"
+                >
+                  Categoria / Matéria (opcional)
+                </label>
+                <input
+                  id="new-notebook-category"
+                  {...register("category")}
+                  placeholder="Ex.: Faculdade, Engenharia, Trabalho"
+                  className="text-sm w-full bg-[#FFFDF9] dark:bg-[#1B1B1F] px-3 py-2 rounded-lg border-2 border-stone-900 dark:border-stone-200 font-semibold text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000] focus:outline-none focus:bg-white dark:focus:bg-[#232329]"
+                />
+                {errors.category && (
+                  <p className="text-rose-600 dark:text-rose-400 text-xs font-semibold">
+                    {errors.category.message}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor="new-notebook-description"
+                  className="text-xs font-extrabold uppercase tracking-wider text-stone-700 dark:text-stone-300"
+                >
+                  Descrição curta (opcional)
+                </label>
+                <textarea
+                  id="new-notebook-description"
+                  rows={2}
+                  {...register("description")}
+                  placeholder="Ex.: Resumos, listas de exercícios e fórmulas."
+                  className="text-sm w-full resize-none bg-[#FFFDF9] dark:bg-[#1B1B1F] px-3 py-2 rounded-lg border-2 border-stone-900 dark:border-stone-200 font-semibold text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000] focus:outline-none focus:bg-white dark:focus:bg-[#232329]"
+                />
+                {errors.description && (
+                  <p className="text-rose-600 dark:text-rose-400 text-xs font-semibold">
+                    {errors.description.message}
+                  </p>
+                )}
+              </div>
+            </div>
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="new-notebook-img"
-              className="text-xs font-extrabold uppercase tracking-wider text-stone-700 dark:text-stone-300"
-            >
-              URL da Imagem (opcional)
-            </label>
-            <input
-              id="new-notebook-img"
-              {...register("image")}
-              placeholder="https://exemplo.com/capa.jpg"
-              className={`text-sm w-full bg-[#FFFDF9] dark:bg-[#1B1B1F] px-3 py-2.5 rounded-lg border-2 font-semibold text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000] transition-all focus:outline-none focus:bg-white dark:focus:bg-[#232329] focus:-translate-x-[1px] focus:-translate-y-[1px] ${
-                errors.image
-                  ? "border-rose-500"
-                  : "border-stone-900 dark:border-stone-200"
-              }`}
-            />
-            {errors.image && (
-              <p className="text-rose-600 dark:text-rose-400 text-xs font-semibold">
-                {errors.image.message}
-              </p>
-            )}
+          {/* Cor da capa e destaque */}
+          <div className="space-y-2 pt-2 border-t-2 border-dashed border-stone-200 dark:border-stone-700">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-stone-700 dark:text-stone-300">
+                Cor da capa
+              </span>
+              <div className="flex items-center gap-3 text-xs font-bold text-stone-600 dark:text-stone-300">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <span>Capa</span>
+                  <input
+                    type="color"
+                    value={watched.coverColor}
+                    onChange={(e) => setValue("coverColor", e.target.value)}
+                    className="h-6 w-8 cursor-pointer rounded border border-stone-900 bg-transparent p-0"
+                  />
+                </label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <span>Destaque</span>
+                  <input
+                    type="color"
+                    value={watched.accentColor}
+                    onChange={(e) => setValue("accentColor", e.target.value)}
+                    className="h-6 w-8 cursor-pointer rounded border border-stone-900 bg-transparent p-0"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {NOTEBOOK_COVER_COLORS.map((swatch) => {
+                const active =
+                  watched.coverColor?.toLowerCase() ===
+                  swatch.hex.toLowerCase();
+                return (
+                  <button
+                    key={swatch.id}
+                    type="button"
+                    title={swatch.label}
+                    aria-label={`Cor ${swatch.label}`}
+                    onClick={() => {
+                      setValue("coverColor", swatch.hex);
+                      setValue("accentColor", swatch.accent);
+                    }}
+                    style={{ backgroundColor: swatch.hex }}
+                    className={`h-8 w-8 rounded-full border-2 transition-transform ${
+                      active
+                        ? "border-stone-900 dark:border-white scale-110 ring-2 ring-amber-400"
+                        : "border-stone-900/60 dark:border-stone-400 hover:scale-105"
+                    }`}
+                  />
+                );
+              })}
+            </div>
           </div>
+
+          {/* Estilo da capa */}
+          <div className="space-y-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-stone-700 dark:text-stone-300">
+              Estilo da capa
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {NOTEBOOK_COVER_STYLES.map((styleOpt) => {
+                const active = watched.coverStyle === styleOpt.id;
+                return (
+                  <button
+                    key={styleOpt.id}
+                    type="button"
+                    title={styleOpt.description}
+                    onClick={() => setValue("coverStyle", styleOpt.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-extrabold border-2 transition-all ${
+                      active
+                        ? "bg-sky-200 dark:bg-sky-400 text-stone-900 border-stone-900 dark:border-stone-100 shadow-[2px_2px_0px_#1c1917]"
+                        : "bg-[#FAF6EE] dark:bg-[#1B1B1F] text-stone-700 dark:text-stone-300 border-stone-900/30 dark:border-stone-600 hover:border-stone-900 dark:hover:border-stone-200"
+                    }`}
+                  >
+                    {styleOpt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Ícone do caderno */}
+          <div className="space-y-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-stone-700 dark:text-stone-300">
+              Ícone
+            </span>
+            <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
+              {NOTEBOOK_ICONS.map(({ id, label, Icon }) => {
+                const active = watched.icon === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    title={label}
+                    aria-label={`Ícone ${label}`}
+                    onClick={() => setValue("icon", id)}
+                    className={`flex h-9 w-full items-center justify-center rounded-lg border-2 transition-all ${
+                      active
+                        ? "bg-amber-200 dark:bg-amber-400 text-stone-900 border-stone-900 dark:border-stone-100 shadow-[2px_2px_0px_#1c1917]"
+                        : "bg-[#FAF6EE] dark:bg-[#1B1B1F] text-stone-700 dark:text-stone-300 border-stone-900/25 dark:border-stone-600 hover:border-stone-900"
+                    }`}
+                  >
+                    <Icon size={16} />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Imagem de capa (upload ou URL opcional) */}
+          <ImageUploadField
+            folder="notebooks"
+            label="Capa do Caderno (opcional)"
+            value={watched.image || ""}
+            onChange={(url) => setValue("image", url, { shouldValidate: true })}
+            showPreview={false}
+            error={errors.image?.message}
+            inputId="new-notebook-img"
+            placeholder="https://exemplo.com/capa.jpg"
+          />
 
           <DialogFooter className="mt-2 flex justify-end gap-2">
             <DrawnButton

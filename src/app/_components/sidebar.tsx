@@ -1,16 +1,38 @@
 "use client";
 import Link from "next/link";
-import { BookOpen, FileText, LogOutIcon } from "lucide-react";
+import { BookOpen, CalendarDays, FileText, LogOutIcon } from "lucide-react";
 import logout from "../_actions/logout";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { ILink } from "../_types/navigation";
-import { NotebookModel, NoteModel } from "@prisma/client";
+import { NotebookModel, NoteEmotion, NoteModel } from "@prisma/client";
 import SketchLogo from "./sketchLogo";
+import { formatDateKeyPtBr } from "../_lib/dateKey";
+
+interface DiarySidebarItem {
+  id: string;
+  title: string;
+  dateKey: string;
+  Emotion: NoteEmotion;
+}
 
 interface InfoResponse {
   notes: NoteModel[];
   notebooks: NotebookModel[];
+  diaryEntries: DiarySidebarItem[];
+}
+
+function isNavLinkActive(pathname: string, href: string): boolean {
+  if (href === "/Main/diary") {
+    return pathname === "/Main/diary" || pathname.startsWith("/Main/diary/");
+  }
+  if (href === "/Main") {
+    return pathname === "/Main" || pathname.startsWith("/Main/notebook/");
+  }
+  if (href === "/Main/note") {
+    return pathname === "/Main/note" || pathname.startsWith("/Main/note/");
+  }
+  return pathname === href;
 }
 
 interface SidebarProps {
@@ -60,7 +82,7 @@ export default function Sidebar({
               {userName}
             </div>
             <div className="text-[11px] font-bold uppercase tracking-wider text-stone-600 dark:text-stone-400">
-              Meu Caderno
+              Diário &amp; Cadernos
             </div>
           </div>
         </div>
@@ -70,7 +92,7 @@ export default function Sidebar({
       <nav className="flex flex-col flex-grow overflow-y-auto px-4 py-4 gap-6">
         <ul className="space-y-2">
           {links.map((link) => {
-            const isActive = pathname === link.href;
+            const isActive = isNavLinkActive(pathname, link.href);
             return (
               <li key={link.title}>
                 <Link
@@ -88,6 +110,44 @@ export default function Sidebar({
             );
           })}
         </ul>
+
+        {/* Últimas do Diário */}
+        <div>
+          <h3 className="px-2 text-[11px] font-extrabold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-2">
+            Últimas do Diário
+          </h3>
+          <ul className="space-y-1.5 text-xs">
+            {infos.diaryEntries.length === 0 ? (
+              <li className="px-2.5 py-2 rounded-lg text-stone-500 dark:text-stone-400 italic">
+                Nenhum registro no diário
+              </li>
+            ) : (
+              infos.diaryEntries.slice(0, 3).map((entry) => {
+                const isActive = pathname === `/Main/diary/${entry.id}`;
+                return (
+                  <li key={entry.id}>
+                    <Link
+                      href={`/Main/diary/${entry.id}`}
+                      className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg font-bold border-2 transition-all duration-150 ${
+                        isActive
+                          ? "bg-amber-200 dark:bg-amber-400/90 text-stone-900 border-stone-900 dark:border-stone-100 shadow-[2px_2px_0px_#1c1917] dark:shadow-[2px_2px_0px_#000]"
+                          : "border-transparent text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-[#2B2B33] hover:border-stone-900/40 dark:hover:border-stone-500"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <CalendarDays size={14} className="shrink-0 opacity-80" />
+                        <span className="truncate">{entry.title}</span>
+                      </span>
+                      <span className="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-amber-100 dark:bg-[#1B1B1F] text-stone-700 dark:text-amber-200 border border-stone-900/20 dark:border-stone-600">
+                        {formatDateKeyPtBr(entry.dateKey, { short: true })}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })
+            )}
+          </ul>
+        </div>
 
         {/* Últimos Cadernos Criados */}
         <div>

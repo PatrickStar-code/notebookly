@@ -1,24 +1,34 @@
-"use server"
+"use server";
 
 import { auth } from "@/auth";
 import db from "@/lib/db";
-import { FormDataNewNotebook } from "../_schemas/notebook";
+import { FormDataNewNotebook, newNotebookSchema } from "../_schemas/notebook";
 import { revalidatePath } from "next/cache";
 
 export default async function CreateNewNotebook(data: FormDataNewNotebook) {
-    const session = await auth();
+  const session = await auth();
 
-    if (!session) {
-        return null;
-    }
+  if (!session?.user?.id) {
+    throw new Error("Você precisa estar autenticado para criar um caderno.");
+  }
 
-    const notebook = await db.notebookModel.create({
-        data: {
-            title: data.title,
-            userId: session.user?.id as string,
-            image: data.image || "",
-        },
-    });
-    revalidatePath("/Main");
-    return notebook;
+  const parsed = newNotebookSchema.parse(data);
+
+  const notebook = await db.notebookModel.create({
+    data: {
+      title: parsed.title.trim(),
+      description: parsed.description?.trim() || "",
+      image: parsed.image || "",
+      coverColor: parsed.coverColor,
+      accentColor: parsed.accentColor,
+      coverStyle: parsed.coverStyle,
+      icon: parsed.icon,
+      category: parsed.category?.trim() || "",
+      userId: session.user.id,
+    },
+  });
+
+  revalidatePath("/Main");
+  revalidatePath("/Main", "layout");
+  return notebook;
 }
