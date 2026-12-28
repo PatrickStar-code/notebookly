@@ -74,9 +74,12 @@ export default function Editor({ note, notebookTitle }: EditorProps) {
     updateActiveSubNote((s) => ({ ...s, html }));
   };
 
-  const handleStrokesChange = (strokes: Stroke[]) => {
-    updateActiveSubNote((s) => ({ ...s, strokes }));
-  };
+  const handleStrokesChange = useCallback(
+    (strokes: Stroke[]) => {
+      updateActiveSubNote((s) => ({ ...s, strokes }));
+    },
+    [updateActiveSubNote]
+  );
 
   const handleAddSubNote = () => {
     const nextIndex = subNotes.length + 1;

@@ -96,36 +96,85 @@ function drawStroke(
     return;
   }
 
-  for (let i = 1; i < points.length; i++) {
-    const prev = points[i - 1];
-    const curr = points[i];
-    const next = points[i + 1];
-
-    const pressureFactor =
-      tool === "highlighter" || tool === "eraser"
-        ? 1
-        : 0.45 + ((prev.p + curr.p) / 2) * 0.95;
-
-    ctx.lineWidth = Math.max(1, baseWidth * pressureFactor);
+  // Ferramentas de espessura constante em único path (evita manchas e acelera renderização)
+  if (tool === "highlighter" || tool === "eraser") {
+    ctx.lineWidth = Math.max(1, baseWidth);
     ctx.beginPath();
+    ctx.moveTo(points[0].x * scaleX, points[0].y * scaleY);
 
-    const startX =
-      i === 1 ? prev.x * scaleX : ((prev.x + curr.x) / 2) * scaleX;
-    const startY =
-      i === 1 ? prev.y * scaleY : ((prev.y + curr.y) / 2) * scaleY;
-
-    ctx.moveTo(startX, startY);
-
-    if (next) {
-      const midX = ((curr.x + next.x) / 2) * scaleX;
-      const midY = ((curr.y + next.y) / 2) * scaleY;
-      ctx.quadraticCurveTo(curr.x * scaleX, curr.y * scaleY, midX, midY);
+    if (points.length === 2) {
+      ctx.lineTo(points[1].x * scaleX, points[1].y * scaleY);
     } else {
-      ctx.lineTo(curr.x * scaleX, curr.y * scaleY);
+      for (let i = 1; i < points.length - 1; i++) {
+        const curr = points[i];
+        const next = points[i + 1];
+        const midX = ((curr.x + next.x) / 2) * scaleX;
+        const midY = ((curr.y + next.y) / 2) * scaleY;
+        ctx.quadraticCurveTo(curr.x * scaleX, curr.y * scaleY, midX, midY);
+      }
+      const last = points[points.length - 1];
+      ctx.lineTo(last.x * scaleX, last.y * scaleY);
     }
 
     ctx.stroke();
+    ctx.restore();
+    return;
   }
+
+  // Caneta: segmentos quadráticos contínuos (C¹) modulados por pressão
+  if (points.length === 2) {
+    const p0 = points[0];
+    const p1 = points[1];
+    const pressureFactor = 0.45 + ((p0.p + p1.p) / 2) * 0.95;
+    ctx.lineWidth = Math.max(1, baseWidth * pressureFactor);
+    ctx.beginPath();
+    ctx.moveTo(p0.x * scaleX, p0.y * scaleY);
+    ctx.lineTo(p1.x * scaleX, p1.y * scaleY);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  const firstMidX = ((points[0].x + points[1].x) / 2) * scaleX;
+  const firstMidY = ((points[0].y + points[1].y) / 2) * scaleY;
+  ctx.lineWidth = Math.max(
+    1,
+    baseWidth * (0.45 + ((points[0].p + points[1].p) / 2) * 0.95)
+  );
+  ctx.beginPath();
+  ctx.moveTo(points[0].x * scaleX, points[0].y * scaleY);
+  ctx.lineTo(firstMidX, firstMidY);
+  ctx.stroke();
+
+  for (let i = 1; i < points.length - 1; i++) {
+    const prev = points[i - 1];
+    const curr = points[i];
+    const next = points[i + 1];
+    const startX = ((prev.x + curr.x) / 2) * scaleX;
+    const startY = ((prev.y + curr.y) / 2) * scaleY;
+    const endX = ((curr.x + next.x) / 2) * scaleX;
+    const endY = ((curr.y + next.y) / 2) * scaleY;
+    const pressureFactor = 0.45 + curr.p * 0.95;
+
+    ctx.lineWidth = Math.max(1, baseWidth * pressureFactor);
+    ctx.beginPath();
+    ctx.moveTo(startX, startY);
+    ctx.quadraticCurveTo(curr.x * scaleX, curr.y * scaleY, endX, endY);
+    ctx.stroke();
+  }
+
+  const prevLast = points[points.length - 2];
+  const last = points[points.length - 1];
+  const lastMidX = ((prevLast.x + last.x) / 2) * scaleX;
+  const lastMidY = ((prevLast.y + last.y) / 2) * scaleY;
+  ctx.lineWidth = Math.max(
+    1,
+    baseWidth * (0.45 + ((prevLast.p + last.p) / 2) * 0.95)
+  );
+  ctx.beginPath();
+  ctx.moveTo(lastMidX, lastMidY);
+  ctx.lineTo(last.x * scaleX, last.y * scaleY);
+  ctx.stroke();
 
   ctx.restore();
 }
@@ -135,7 +184,10 @@ export default function FreehandCanvas({
   onChange,
 }: FreehandCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const committedCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const eraserCursorRef = useRef<HTMLDivElement | null>(null);
 
   const [activeTool, setActiveTool] = useState<ActiveTool>("pen");
   const [color, setColor] = useState<string>("ink");
@@ -144,70 +196,284 @@ export default function FreehandCanvas({
   const [stylusDetected, setStylusDetected] = useState<boolean>(false);
   const [paperStyle, setPaperStyle] = useState<"ruled" | "dots">("ruled");
   const [zoom, setZoom] = useState<number>(1);
-  const [eraserCursor, setEraserCursor] = useState<{
-    x: number;
-    y: number;
-    diameter: number;
-  } | null>(null);
 
   const [redoStack, setRedoStack] = useState<Stroke[][]>([]);
   const [history, setHistory] = useState<Stroke[][]>([]);
 
   const isDrawingRef = useRef(false);
   const activePointerIdRef = useRef<number | null>(null);
+  const activePointerTypeRef = useRef<string | null>(null);
+  const strokeStartedAtRef = useRef<number>(0);
+  const lastPenActivityAtRef = useRef<number>(0);
+  const stylusDetectedRef = useRef<boolean>(false);
+  const panStateRef = useRef<{
+    pointerId: number;
+    lastX: number;
+    lastY: number;
+  } | null>(null);
+  const canvasRectRef = useRef<DOMRect | null>(null);
+  const rafIdRef = useRef<number | null>(null);
   const currentStrokeRef = useRef<Stroke | null>(null);
   const strokesRef = useRef<Stroke[]>(strokes);
+  const renderedMetaRef = useRef<{
+    strokes: Stroke[] | null;
+    width: number;
+    height: number;
+    isDark: boolean;
+  }>({ strokes: null, width: 0, height: 0, isDark: false });
+
+  const onChangeRef = useRef(onChange);
+  const penOnlyRef = useRef(penOnly);
+  const activeToolRef = useRef(activeTool);
+  const sizeRef = useRef(size);
+
   strokesRef.current = strokes;
+  onChangeRef.current = onChange;
+  penOnlyRef.current = penOnly;
+  activeToolRef.current = activeTool;
+  sizeRef.current = size;
 
-  const renderAll = useCallback((strokesToDraw: Stroke[], live?: Stroke | null) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const dpr = window.devicePixelRatio || 1;
-    const displayWidth = canvas.clientWidth;
-    const displayHeight = canvas.clientHeight;
-    if (displayWidth === 0 || displayHeight === 0) return;
-
-    if (
-      canvas.width !== Math.round(displayWidth * dpr) ||
-      canvas.height !== Math.round(displayHeight * dpr)
-    ) {
-      canvas.width = Math.round(displayWidth * dpr);
-      canvas.height = Math.round(displayHeight * dpr);
+  const getCommittedCanvas = useCallback(() => {
+    if (!committedCanvasRef.current && typeof document !== "undefined") {
+      committedCanvasRef.current = document.createElement("canvas");
     }
+    return committedCanvasRef.current;
+  }, []);
 
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, displayWidth, displayHeight);
+  const compositeFrame = useCallback(
+    (live?: Stroke | null) => {
+      const canvas = canvasRef.current;
+      const committed = committedCanvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
 
-    const scaleX = displayWidth / LOGICAL_WIDTH;
-    const scaleY = displayHeight / LOGICAL_HEIGHT;
-    const isDark = document.documentElement.classList.contains("dark");
+      const dpr = window.devicePixelRatio || 1;
+      const displayWidth = canvas.clientWidth;
+      const displayHeight = canvas.clientHeight;
+      if (displayWidth === 0 || displayHeight === 0) return;
 
-    for (const s of strokesToDraw) {
-      drawStroke(ctx, s, scaleX, scaleY, isDark);
-    }
-    if (live) {
-      drawStroke(ctx, live, scaleX, scaleY, isDark);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (committed && committed.width > 0 && committed.height > 0) {
+        ctx.drawImage(committed, 0, 0);
+      }
+
+      if (live) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const scaleX = displayWidth / LOGICAL_WIDTH;
+        const scaleY = displayHeight / LOGICAL_HEIGHT;
+        const isDark = document.documentElement.classList.contains("dark");
+        drawStroke(ctx, live, scaleX, scaleY, isDark);
+      }
+    },
+    []
+  );
+
+  const rebuildCommittedCanvas = useCallback(
+    (strokesToDraw: Stroke[], force = false) => {
+      const canvas = canvasRef.current;
+      const committed = getCommittedCanvas();
+      if (!canvas || !committed) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const displayWidth = canvas.clientWidth;
+      const displayHeight = canvas.clientHeight;
+      if (displayWidth === 0 || displayHeight === 0) return;
+
+      const targetW = Math.round(displayWidth * dpr);
+      const targetH = Math.round(displayHeight * dpr);
+      const isDark = document.documentElement.classList.contains("dark");
+
+      const sizeChanged =
+        canvas.width !== targetW ||
+        canvas.height !== targetH ||
+        committed.width !== targetW ||
+        committed.height !== targetH;
+
+      const meta = renderedMetaRef.current;
+      if (
+        !force &&
+        !sizeChanged &&
+        meta.strokes === strokesToDraw &&
+        meta.width === targetW &&
+        meta.height === targetH &&
+        meta.isDark === isDark
+      ) {
+        compositeFrame(currentStrokeRef.current);
+        return;
+      }
+
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      if (committed.width !== targetW || committed.height !== targetH) {
+        committed.width = targetW;
+        committed.height = targetH;
+      }
+
+      const cctx = committed.getContext("2d");
+      if (!cctx) return;
+
+      cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cctx.clearRect(0, 0, displayWidth, displayHeight);
+
+      const scaleX = displayWidth / LOGICAL_WIDTH;
+      const scaleY = displayHeight / LOGICAL_HEIGHT;
+
+      for (const s of strokesToDraw) {
+        drawStroke(cctx, s, scaleX, scaleY, isDark);
+      }
+
+      renderedMetaRef.current = {
+        strokes: strokesToDraw,
+        width: targetW,
+        height: targetH,
+        isDark,
+      };
+
+      compositeFrame(currentStrokeRef.current);
+    },
+    [compositeFrame, getCommittedCanvas]
+  );
+
+  const appendStrokeToCommittedCanvas = useCallback(
+    (stroke: Stroke, nextStrokes: Stroke[]) => {
+      const canvas = canvasRef.current;
+      const committed = getCommittedCanvas();
+      if (!canvas || !committed) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const displayWidth = canvas.clientWidth;
+      const displayHeight = canvas.clientHeight;
+      if (displayWidth === 0 || displayHeight === 0) return;
+
+      const targetW = Math.round(displayWidth * dpr);
+      const targetH = Math.round(displayHeight * dpr);
+      if (
+        canvas.width !== targetW ||
+        canvas.height !== targetH ||
+        committed.width !== targetW ||
+        committed.height !== targetH
+      ) {
+        rebuildCommittedCanvas(nextStrokes, true);
+        return;
+      }
+
+      const cctx = committed.getContext("2d");
+      if (!cctx) return;
+
+      const isDark = document.documentElement.classList.contains("dark");
+      const scaleX = displayWidth / LOGICAL_WIDTH;
+      const scaleY = displayHeight / LOGICAL_HEIGHT;
+
+      cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawStroke(cctx, stroke, scaleX, scaleY, isDark);
+
+      renderedMetaRef.current = {
+        strokes: nextStrokes,
+        width: targetW,
+        height: targetH,
+        isDark,
+      };
+
+      compositeFrame(null);
+    },
+    [compositeFrame, getCommittedCanvas, rebuildCommittedCanvas]
+  );
+
+  const scheduleLivePaint = useCallback(() => {
+    if (rafIdRef.current !== null) return;
+    rafIdRef.current = window.requestAnimationFrame(() => {
+      rafIdRef.current = null;
+      compositeFrame(currentStrokeRef.current);
+    });
+  }, [compositeFrame]);
+
+  const cancelScheduledPaint = useCallback(() => {
+    if (rafIdRef.current !== null) {
+      window.cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
     }
   }, []);
 
+  const hideEraserCursor = useCallback(() => {
+    const el = eraserCursorRef.current;
+    if (el) {
+      el.style.display = "none";
+    }
+  }, []);
+
+  const updateEraserCursor = useCallback(
+    (clientX: number, clientY: number) => {
+      const el = eraserCursorRef.current;
+      if (!el) return;
+      if (activeToolRef.current !== "eraser") {
+        el.style.display = "none";
+        return;
+      }
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const rect = canvasRectRef.current ?? canvas.getBoundingClientRect();
+      const scaleX = rect.width / LOGICAL_WIDTH;
+      const diameter = Math.max(8, sizeRef.current * 3.2 * scaleX);
+      const radius = diameter / 2;
+      el.style.display = "block";
+      el.style.width = `${diameter}px`;
+      el.style.height = `${diameter}px`;
+      el.style.transform = `translate3d(${clientX - rect.left - radius}px, ${
+        clientY - rect.top - radius
+      }px, 0)`;
+    },
+    []
+  );
+
   useEffect(() => {
-    renderAll(strokes, currentStrokeRef.current);
-  }, [strokes, zoom, renderAll]);
+    if (activeTool !== "eraser") {
+      hideEraserCursor();
+    }
+  }, [activeTool, hideEraserCursor]);
+
+  useEffect(() => {
+    rebuildCommittedCanvas(strokes);
+  }, [strokes, zoom, rebuildCommittedCanvas]);
+
+  // Bloqueio nativo non-passive para evitar scroll/seleção/callout durante escrita com caneta/toque
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const preventTouch = (ev: TouchEvent) => {
+      if (ev.cancelable) {
+        ev.preventDefault();
+      }
+    };
+
+    canvas.addEventListener("touchstart", preventTouch, { passive: false });
+    canvas.addEventListener("touchmove", preventTouch, { passive: false });
+
+    return () => {
+      canvas.removeEventListener("touchstart", preventTouch);
+      canvas.removeEventListener("touchmove", preventTouch);
+    };
+  }, []);
 
   useEffect(() => {
     const sheet = sheetRef.current;
     if (!sheet) return;
 
     const ro = new ResizeObserver(() => {
-      renderAll(strokesRef.current, currentStrokeRef.current);
+      if (isDrawingRef.current && canvasRef.current) {
+        canvasRectRef.current = canvasRef.current.getBoundingClientRect();
+      }
+      rebuildCommittedCanvas(strokesRef.current, true);
     });
     ro.observe(sheet);
 
     const mo = new MutationObserver(() => {
-      renderAll(strokesRef.current, currentStrokeRef.current);
+      rebuildCommittedCanvas(strokesRef.current, true);
     });
     mo.observe(document.documentElement, {
       attributes: true,
@@ -218,7 +484,112 @@ export default function FreehandCanvas({
       ro.disconnect();
       mo.disconnect();
     };
-  }, [renderAll]);
+  }, [rebuildCommittedCanvas]);
+
+  const markPenActivity = useCallback(() => {
+    lastPenActivityAtRef.current = performance.now();
+    if (!stylusDetectedRef.current) {
+      stylusDetectedRef.current = true;
+      setStylusDetected(true);
+    }
+  }, []);
+
+  const commitStroke = useCallback(
+    (finished: Stroke) => {
+      const previousStrokes = strokesRef.current;
+      const nextStrokes = [...previousStrokes, finished];
+      strokesRef.current = nextStrokes;
+      appendStrokeToCommittedCanvas(finished, nextStrokes);
+      setHistory((prev) => [...prev.slice(-29), previousStrokes]);
+      setRedoStack([]);
+      onChangeRef.current(nextStrokes);
+    },
+    [appendStrokeToCommittedCanvas]
+  );
+
+  const finalizeStrokeByPointerId = useCallback(
+    (pointerId: number) => {
+      if (
+        !isDrawingRef.current ||
+        activePointerIdRef.current !== pointerId
+      ) {
+        return;
+      }
+
+      cancelScheduledPaint();
+      isDrawingRef.current = false;
+      activePointerIdRef.current = null;
+      activePointerTypeRef.current = null;
+      canvasRectRef.current = null;
+
+      const canvas = canvasRef.current;
+      if (canvas) {
+        try {
+          if (canvas.hasPointerCapture(pointerId)) {
+            canvas.releasePointerCapture(pointerId);
+          }
+        } catch {
+          // Ignora erro caso captura já tenha sido liberada pelo navegador
+        }
+      }
+
+      const finished = currentStrokeRef.current;
+      currentStrokeRef.current = null;
+
+      if (finished && finished.points.length > 0) {
+        commitStroke(finished);
+      } else {
+        compositeFrame(null);
+      }
+    },
+    [cancelScheduledPaint, commitStroke, compositeFrame]
+  );
+
+  const endPanByPointerId = useCallback((pointerId: number) => {
+    if (panStateRef.current?.pointerId !== pointerId) return;
+    panStateRef.current = null;
+    const canvas = canvasRef.current;
+    if (canvas) {
+      try {
+        if (canvas.hasPointerCapture(pointerId)) {
+          canvas.releasePointerCapture(pointerId);
+        }
+      } catch {
+        // Ignora erro caso captura já tenha sido liberada pelo navegador
+      }
+    }
+  }, []);
+
+  // Garante finalização confiável mesmo se o ponteiro sair do canvas ou a captura falhar
+  useEffect(() => {
+    const handleWindowPointerUp = (ev: PointerEvent) => {
+      if (ev.pointerType === "pen") {
+        markPenActivity();
+      }
+      endPanByPointerId(ev.pointerId);
+      finalizeStrokeByPointerId(ev.pointerId);
+    };
+
+    window.addEventListener("pointerup", handleWindowPointerUp);
+    window.addEventListener("pointercancel", handleWindowPointerUp);
+
+    return () => {
+      window.removeEventListener("pointerup", handleWindowPointerUp);
+      window.removeEventListener("pointercancel", handleWindowPointerUp);
+      cancelScheduledPaint();
+    };
+  }, [
+    cancelScheduledPaint,
+    endPanByPointerId,
+    finalizeStrokeByPointerId,
+    markPenActivity,
+  ]);
+
+  const handleViewportScroll = () => {
+    if (isDrawingRef.current && canvasRef.current) {
+      canvasRectRef.current = canvasRef.current.getBoundingClientRect();
+    }
+  };
 
   const handleZoomOut = () => {
     setZoom((z) => Math.max(MIN_ZOOM, Math.round((z - ZOOM_STEP) * 100) / 100));
@@ -240,13 +611,14 @@ export default function FreehandCanvas({
     }
   };
 
-  const getLogicalPoint = (e: React.PointerEvent<HTMLCanvasElement>): StrokePoint => {
-    const canvas = canvasRef.current!;
-    const rect = canvas.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * LOGICAL_WIDTH;
-    const y = ((e.clientY - rect.top) / rect.height) * LOGICAL_HEIGHT;
+  const getLogicalPointFromEvent = (
+    ev: { clientX: number; clientY: number; pointerType: string; pressure: number },
+    rect: DOMRect
+  ): StrokePoint => {
+    const x = ((ev.clientX - rect.left) / rect.width) * LOGICAL_WIDTH;
+    const y = ((ev.clientY - rect.top) / rect.height) * LOGICAL_HEIGHT;
     const p =
-      e.pointerType === "pen" && e.pressure > 0 ? Math.min(1, e.pressure) : 0.5;
+      ev.pointerType === "pen" && ev.pressure > 0 ? Math.min(1, ev.pressure) : 0.5;
     return {
       x: Math.round(x * 10) / 10,
       y: Math.round(y * 10) / 10,
@@ -254,43 +626,110 @@ export default function FreehandCanvas({
     };
   };
 
-  const updateEraserCursor = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (activeTool !== "eraser") {
-      if (eraserCursor) setEraserCursor(null);
-      return;
-    }
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = rect.width / LOGICAL_WIDTH;
-    setEraserCursor({
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top,
-      diameter: Math.max(8, size * 3.2 * scaleX),
-    });
-  };
-
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (e.pointerType === "pen") {
-      setStylusDetected(true);
-    }
-
-    // Palm rejection: no modo "Só Caneta", o toque do dedo rola a página naturalmente
-    if (penOnly && e.pointerType === "touch") {
-      return;
-    }
-
     if (e.pointerType === "mouse" && e.button !== 0) {
       return;
     }
 
-    e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    activePointerIdRef.current = e.pointerId;
-    isDrawingRef.current = true;
-    updateEraserCursor(e);
+    if (e.pointerType === "touch") {
+      // No modo "Só Caneta", um dedo faz pan programático sem acionar scroll nativo do navegador
+      if (penOnlyRef.current) {
+        if (!isDrawingRef.current) {
+          e.preventDefault();
+          panStateRef.current = {
+            pointerId: e.pointerId,
+            lastX: e.clientX,
+            lastY: e.clientY,
+          };
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {
+            // Ignora falha de pointer capture
+          }
+        }
+        return;
+      }
 
-    const pt = getLogicalPoint(e);
+      // Rejeição de palma / toque acidental durante escrita
+      if (isDrawingRef.current) {
+        return;
+      }
+      if (e.width > 24 || e.height > 24) {
+        return;
+      }
+      if (performance.now() - lastPenActivityAtRef.current < 500) {
+        return;
+      }
+    }
+
+    if (e.pointerType === "pen") {
+      markPenActivity();
+
+      // Cancela qualquer pan em andamento ao encostar a caneta
+      if (panStateRef.current) {
+        endPanByPointerId(panStateRef.current.pointerId);
+      }
+
+      if (isDrawingRef.current) {
+        if (activePointerTypeRef.current === "pen") {
+          return;
+        }
+        // Prioridade da caneta sobre toque em andamento
+        if (activePointerTypeRef.current === "touch") {
+          cancelScheduledPaint();
+          const prevPointerId = activePointerIdRef.current;
+          const prevStroke = currentStrokeRef.current;
+          const elapsed = performance.now() - strokeStartedAtRef.current;
+
+          isDrawingRef.current = false;
+          activePointerIdRef.current = null;
+          activePointerTypeRef.current = null;
+          currentStrokeRef.current = null;
+
+          if (prevPointerId !== null) {
+            try {
+              if (e.currentTarget.hasPointerCapture(prevPointerId)) {
+                e.currentTarget.releasePointerCapture(prevPointerId);
+              }
+            } catch {
+              // Ignora erro
+            }
+          }
+
+          if (prevStroke && prevStroke.points.length > 0) {
+            const isAccidentalPalm =
+              prevStroke.points.length < 6 && elapsed < 300;
+            if (!isAccidentalPalm) {
+              commitStroke(prevStroke);
+            } else {
+              compositeFrame(null);
+            }
+          }
+        }
+      }
+    }
+
+    if (isDrawingRef.current) {
+      return;
+    }
+
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignora falha de pointer capture (listener em window finaliza o traço)
+    }
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    canvasRectRef.current = rect;
+    activePointerIdRef.current = e.pointerId;
+    activePointerTypeRef.current = e.pointerType;
+    strokeStartedAtRef.current = performance.now();
+    isDrawingRef.current = true;
+
+    updateEraserCursor(e.clientX, e.clientY);
+
+    const pt = getLogicalPointFromEvent(e.nativeEvent, rect);
 
     const newStroke: Stroke = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -301,56 +740,100 @@ export default function FreehandCanvas({
     };
 
     currentStrokeRef.current = newStroke;
-    renderAll(strokesRef.current, newStroke);
+    compositeFrame(newStroke);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    updateEraserCursor(e);
+    if (e.pointerType === "pen") {
+      markPenActivity();
+    }
+
+    updateEraserCursor(e.clientX, e.clientY);
+
+    // Pan programático com 1 dedo no modo "Só Caneta"
+    const pan = panStateRef.current;
+    if (pan && pan.pointerId === e.pointerId) {
+      e.preventDefault();
+      const dx = e.clientX - pan.lastX;
+      const dy = e.clientY - pan.lastY;
+      pan.lastX = e.clientX;
+      pan.lastY = e.clientY;
+
+      const viewport = viewportRef.current;
+      if (viewport) {
+        viewport.scrollLeft -= dx;
+        const canScrollVertically =
+          viewport.scrollHeight > viewport.clientHeight + 1;
+        const atTop = viewport.scrollTop <= 0 && dy > 0;
+        const atBottom =
+          viewport.scrollTop + viewport.clientHeight >=
+            viewport.scrollHeight - 1 && dy < 0;
+
+        if (!canScrollVertically || atTop || atBottom) {
+          const main = viewport.closest("main");
+          if (main) {
+            main.scrollTop -= dy;
+          }
+        } else {
+          viewport.scrollTop -= dy;
+        }
+      }
+      return;
+    }
 
     if (!isDrawingRef.current || activePointerIdRef.current !== e.pointerId) {
       return;
     }
+
+    // Somente para mouse: evita traço preso se soltou botão fora da janela
+    if (e.pointerType === "mouse" && e.buttons === 0) {
+      finalizeStrokeByPointerId(e.pointerId);
+      return;
+    }
+
     e.preventDefault();
 
-    const pt = getLogicalPoint(e);
-
     const stroke = currentStrokeRef.current;
-    if (!stroke) return;
+    const canvas = canvasRef.current;
+    if (!stroke || !canvas) return;
 
-    const last = stroke.points[stroke.points.length - 1];
-    const distSq = (pt.x - last.x) ** 2 + (pt.y - last.y) ** 2;
-    if (distSq < 1.2) return;
+    const rect = canvasRectRef.current ?? canvas.getBoundingClientRect();
+    const native = e.nativeEvent;
+    const coalesced =
+      typeof native.getCoalescedEvents === "function"
+        ? native.getCoalescedEvents()
+        : [];
+    const events = coalesced.length > 0 ? coalesced : [native];
 
-    stroke.points.push(pt);
-    renderAll(strokesRef.current, stroke);
+    let appended = false;
+    for (const ev of events) {
+      const pt = getLogicalPointFromEvent(ev, rect);
+      const last = stroke.points[stroke.points.length - 1];
+      const distSq = (pt.x - last.x) ** 2 + (pt.y - last.y) ** 2;
+      if (distSq < 0.5) continue;
+      stroke.points.push(pt);
+      appended = true;
+    }
+
+    if (appended) {
+      scheduleLivePaint();
+    }
   };
 
-  const finishStroke = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!isDrawingRef.current || activePointerIdRef.current !== e.pointerId) {
-      return;
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === "pen") {
+      markPenActivity();
     }
-    isDrawingRef.current = false;
-    activePointerIdRef.current = null;
-
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-
-    const finished = currentStrokeRef.current;
-    currentStrokeRef.current = null;
-
-    if (finished && finished.points.length > 0) {
-      setHistory((prev) => [...prev.slice(-29), strokesRef.current]);
-      setRedoStack([]);
-      onChange([...strokesRef.current, finished]);
-    }
+    endPanByPointerId(e.pointerId);
+    finalizeStrokeByPointerId(e.pointerId);
   };
 
   const handleUndo = () => {
     if (history.length === 0) return;
     const previous = history[history.length - 1];
     setHistory((prev) => prev.slice(0, -1));
-    setRedoStack((prev) => [...prev, strokes]);
+    setRedoStack((prev) => [...prev, strokesRef.current]);
+    strokesRef.current = previous;
     onChange(previous);
   };
 
@@ -358,14 +841,16 @@ export default function FreehandCanvas({
     if (redoStack.length === 0) return;
     const next = redoStack[redoStack.length - 1];
     setRedoStack((prev) => prev.slice(0, -1));
-    setHistory((prev) => [...prev, strokes]);
+    setHistory((prev) => [...prev, strokesRef.current]);
+    strokesRef.current = next;
     onChange(next);
   };
 
   const handleClear = () => {
-    if (strokes.length === 0) return;
-    setHistory((prev) => [...prev.slice(-29), strokes]);
+    if (strokesRef.current.length === 0) return;
+    setHistory((prev) => [...prev.slice(-29), strokesRef.current]);
     setRedoStack([]);
+    strokesRef.current = [];
     onChange([]);
   };
 
@@ -564,7 +1049,9 @@ export default function FreehandCanvas({
 
       {/* Viewport rolável com suporte a zoom */}
       <div
+        ref={viewportRef}
         onWheel={handleWheel}
+        onScroll={handleViewportScroll}
         className="w-full max-h-[540px] overflow-auto rounded-xl border-2 border-stone-900 dark:border-stone-200 shadow-[4px_4px_0px_#1c1917] dark:shadow-[4px_4px_0px_#000] bg-stone-200/70 dark:bg-[#141418] p-2 sm:p-3"
       >
         <div
@@ -581,27 +1068,28 @@ export default function FreehandCanvas({
             ref={canvasRef}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
-            onPointerUp={finishStroke}
-            onPointerCancel={finishStroke}
-            onPointerLeave={() => setEraserCursor(null)}
-            style={{ touchAction: penOnly ? "pan-x pan-y" : "none" }}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            onPointerLeave={hideEraserCursor}
+            onContextMenu={(e) => e.preventDefault()}
+            onDragStart={(e) => e.preventDefault()}
+            style={{
+              touchAction: "none",
+              userSelect: "none",
+              WebkitUserSelect: "none",
+              WebkitTouchCallout: "none",
+            }}
             className={`w-full h-full block ${
               activeTool === "eraser" ? "cursor-none" : "cursor-crosshair"
             }`}
           />
 
-          {activeTool === "eraser" && eraserCursor && (
-            <div
-              aria-hidden="true"
-              style={{
-                left: eraserCursor.x - eraserCursor.diameter / 2,
-                top: eraserCursor.y - eraserCursor.diameter / 2,
-                width: eraserCursor.diameter,
-                height: eraserCursor.diameter,
-              }}
-              className="pointer-events-none absolute rounded-full border-2 border-rose-500 bg-rose-200/30 dark:border-rose-400 dark:bg-rose-400/20"
-            />
-          )}
+          <div
+            ref={eraserCursorRef}
+            aria-hidden="true"
+            style={{ display: "none", left: 0, top: 0 }}
+            className="pointer-events-none absolute rounded-full border-2 border-rose-500 bg-rose-200/30 dark:border-rose-400 dark:bg-rose-400/20 will-change-transform"
+          />
 
           {strokes.length === 0 && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6 text-center">
