@@ -15,15 +15,7 @@ import { useForm } from "react-hook-form";
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import DrawnButton from "./drawnButton";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { NoteEmotion, NoteModel } from "@prisma/client";
-import { emotionTranslations } from "../_constants/emotion";
+import { NoteModel } from "@prisma/client";
 import EditNote from "../_actions/editNote";
 import { editNoteSchema, FormDataEditNote } from "../_schemas/note";
 
@@ -42,31 +34,23 @@ export function DialogEditNote({
     register,
     handleSubmit,
     formState: { errors },
-    setValue,
-    watch,
     reset,
   } = useForm<FormDataEditNote>({
     resolver: zodResolver(editNoteSchema),
     defaultValues: {
       title: NoteInfo.title,
       image: NoteInfo.image,
-      NoteEmotion:
-        NoteInfo.Emotion === NoteEmotion.NEUTRAL ? "NONE" : NoteInfo.Emotion,
     },
   });
-
-  const noteEmotion = watch("NoteEmotion");
 
   useEffect(() => {
     if (open) {
       reset({
         title: NoteInfo.title,
         image: NoteInfo.image,
-        NoteEmotion:
-          NoteInfo.Emotion === NoteEmotion.NEUTRAL ? "NONE" : NoteInfo.Emotion,
       });
     }
-  }, [open, NoteInfo.title, NoteInfo.image, NoteInfo.Emotion, reset]);
+  }, [open, NoteInfo.title, NoteInfo.image, reset]);
 
   async function onSubmit(data: FormDataEditNote) {
     const isDark = document.documentElement.classList.contains("dark");
@@ -96,7 +80,7 @@ export function DialogEditNote({
             Editar Nota
           </DialogTitle>
           <DialogDescription className="text-stone-600 dark:text-stone-300">
-            Atualize o título, capa ou sentimento opcional da sua nota.
+            Atualize o título ou a capa desta nota.
           </DialogDescription>
         </DialogHeader>
 
@@ -145,41 +129,6 @@ export function DialogEditNote({
             {errors.image && (
               <p className="text-rose-600 dark:text-rose-400 text-xs font-semibold">
                 {errors.image.message}
-              </p>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-extrabold uppercase tracking-wider text-stone-700 dark:text-stone-300">
-              Sentimento (opcional)
-            </label>
-            <Select
-              value={noteEmotion || "NONE"}
-              onValueChange={(value) =>
-                setValue(
-                  "NoteEmotion",
-                  value === "NONE" ? "NONE" : (value as NoteEmotion)
-                )
-              }
-              aria-label="Selecione o sentimento da nota (opcional)"
-            >
-              <SelectTrigger className="w-full bg-[#FFFDF9] dark:bg-[#1B1B1F] border-2 border-stone-900 dark:border-stone-200 rounded-lg font-semibold shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000]">
-                <SelectValue placeholder="Sem sentimento" />
-              </SelectTrigger>
-              <SelectContent className="bg-[#FFFDF9] dark:bg-[#222227] border-2 border-stone-900 dark:border-stone-200 rounded-xl shadow-[4px_4px_0px_#1c1917]">
-                <SelectItem value="NONE">Sem sentimento</SelectItem>
-                {Object.values(NoteEmotion)
-                  .filter((emotion) => emotion !== NoteEmotion.NEUTRAL)
-                  .map((emotion) => (
-                    <SelectItem key={emotion} value={emotion}>
-                      {emotionTranslations[emotion]}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
-            {errors.NoteEmotion && (
-              <p className="text-rose-600 dark:text-rose-400 text-xs font-semibold">
-                {errors.NoteEmotion.message}
               </p>
             )}
           </div>

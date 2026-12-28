@@ -100,7 +100,7 @@ export default function HomeContent({
           <p className="mt-2 max-w-md text-sm sm:text-base text-stone-600 dark:text-stone-300">
             {searchTerm
               ? `Não encontramos nenhum caderno com "${searchTerm}". Tente outro termo.`
-              : "Crie um caderno para começar a registrar suas anotações e sentimentos."}
+              : "Crie um caderno para organizar suas matérias, projetos e anotações."}
           </p>
           <div className="mt-6">
             {searchTerm ? (

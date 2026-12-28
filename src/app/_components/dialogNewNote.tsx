@@ -15,22 +15,12 @@ import { useForm } from "react-hook-form";
 import { useState } from "react";
 import { toast } from "react-toastify";
 import DrawnButton from "./drawnButton";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { NoteEmotion } from "@prisma/client";
-import { emotionTranslations } from "../_constants/emotion";
 import CreateNewNote from "../_actions/createNewNote";
 import { FormDataNewNote, newNoteSchema } from "../_schemas/note";
 
 const defaultValues: FormDataNewNote = {
   title: "",
   image: "",
-  NoteEmotion: "NONE",
 };
 
 export function DialogNewNote({
@@ -47,14 +37,10 @@ export function DialogNewNote({
     handleSubmit,
     reset,
     formState: { errors },
-    setValue,
-    watch,
   } = useForm<FormDataNewNote>({
     resolver: zodResolver(newNoteSchema),
     defaultValues,
   });
-
-  const noteEmotion = watch("NoteEmotion");
 
   async function onSubmit(data: FormDataNewNote) {
     const isDark = document.documentElement.classList.contains("dark");
@@ -85,7 +71,7 @@ export function DialogNewNote({
             Nova Nota
           </DialogTitle>
           <DialogDescription className="text-stone-600 dark:text-stone-300">
-            Crie uma nova página de anotações neste caderno.
+            Adicione uma nova folha de conteúdo neste caderno.
           </DialogDescription>
         </DialogHeader>
 
@@ -100,7 +86,7 @@ export function DialogNewNote({
             <input
               id="new-note-title"
               {...register("title")}
-              placeholder="Digite o título da nota"
+              placeholder="Ex.: Limites e Continuidade"
               className={`text-sm w-full bg-[#FFFDF9] dark:bg-[#1B1B1F] px-3 py-2.5 rounded-lg border-2 font-semibold text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000] transition-all focus:outline-none focus:bg-white dark:focus:bg-[#232329] focus:-translate-x-[1px] focus:-translate-y-[1px] ${
                 errors.title
                   ? "border-rose-500"
@@ -134,39 +120,6 @@ export function DialogNewNote({
             {errors.image && (
               <p className="text-rose-600 dark:text-rose-400 text-xs font-semibold">
                 {errors.image.message}
-              </p>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="NoteEmotion"
-              className="text-xs font-extrabold uppercase tracking-wider text-stone-700 dark:text-stone-300"
-            >
-              Sentimento (opcional)
-            </label>
-            <Select
-              value={noteEmotion || "NONE"}
-              onValueChange={(value) => setValue("NoteEmotion", value)}
-              aria-label="Selecione o sentimento da nota (opcional)"
-            >
-              <SelectTrigger className="w-full bg-[#FFFDF9] dark:bg-[#1B1B1F] border-2 border-stone-900 dark:border-stone-200 rounded-lg font-semibold shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000]">
-                <SelectValue placeholder="Sem sentimento" />
-              </SelectTrigger>
-              <SelectContent className="bg-[#FFFDF9] dark:bg-[#222227] border-2 border-stone-900 dark:border-stone-200 rounded-xl shadow-[4px_4px_0px_#1c1917]">
-                <SelectItem value="NONE">Sem sentimento</SelectItem>
-                {Object.values(NoteEmotion)
-                  .filter((emotion) => emotion !== NoteEmotion.NEUTRAL)
-                  .map((emotion) => (
-                    <SelectItem key={emotion} value={emotion}>
-                      {emotionTranslations[emotion]}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
-            {errors.NoteEmotion && (
-              <p className="text-rose-600 dark:text-rose-400 text-xs font-semibold">
-                {errors.NoteEmotion.message}
               </p>
             )}
           </div>

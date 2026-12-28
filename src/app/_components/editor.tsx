@@ -38,7 +38,7 @@ export interface EditorNoteData {
   id: string;
   title: string;
   content: string;
-  Emotion: NoteEmotion;
+  Emotion?: NoteEmotion | null;
   createdAt: Date;
   notebookId?: string;
 }
@@ -245,11 +245,10 @@ export default function Editor({
         <header className="pb-5 mb-5 border-b-2 border-dashed border-stone-300 dark:border-stone-700">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
             <div className="flex flex-wrap items-center gap-2">
-              {(saveTarget === "diary" ||
-                (Boolean(note.Emotion) &&
-                  note.Emotion !== NoteEmotion.NEUTRAL)) && (
+              {saveTarget === "diary" && (
                 <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 dark:bg-[#1B1B1F] text-stone-900 dark:text-stone-100 border-2 border-stone-900 dark:border-stone-200 shadow-[2px_2px_0px_#1c1917] dark:shadow-[2px_2px_0px_#000]">
-                  {emotionTranslations[note.Emotion] || "😐 Neutro"}
+                  {(note.Emotion && emotionTranslations[note.Emotion]) ||
+                    "😐 Neutro"}
                 </span>
               )}
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-stone-100 dark:bg-[#1B1B1F] text-stone-600 dark:text-stone-300 border-2 border-stone-900/30 dark:border-stone-600">

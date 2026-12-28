@@ -1,8 +1,7 @@
 import Image from "next/image";
 import { Calendar, FileText, Pencil, Trash2 } from "lucide-react";
-import { NoteEmotion, NoteModel } from "@prisma/client";
+import { NoteModel } from "@prisma/client";
 import UseformatDateToPortuguese from "../hooks/useFormateToPortuguese";
-import { emotionTranslations } from "../_constants/emotion";
 import { DialogEditNote } from "./dialogEditNote";
 import DialogDeleteNote from "./dialogDeleteNote";
 import DrawnButton from "./drawnButton";
@@ -27,15 +26,6 @@ export default function NoteCard(props: NoteModel) {
               className="text-stone-600 dark:text-amber-300"
               strokeWidth={2.2}
             />
-          </div>
-        )}
-
-        {/* Badge de emoção (exibido apenas quando definido) */}
-        {props.Emotion && props.Emotion !== NoteEmotion.NEUTRAL && (
-          <div className="absolute top-2.5 left-2.5">
-            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-100/95 dark:bg-[#222227]/95 text-stone-900 dark:text-stone-100 border-2 border-stone-900 dark:border-stone-200 shadow-[2px_2px_0px_#1c1917] dark:shadow-[2px_2px_0px_#000]">
-              {emotionTranslations[props.Emotion]}
-            </span>
           </div>
         )}
       </Link>

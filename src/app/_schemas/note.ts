@@ -1,4 +1,3 @@
-import { NoteEmotion } from "@prisma/client";
 import z from "zod";
 
 const optionalUrlSchema = z
@@ -15,7 +14,6 @@ const optionalUrlSchema = z
 export const newNoteSchema = z.object({
   title: z.string().min(1, { message: "O título deve ser informado." }),
   image: optionalUrlSchema,
-  NoteEmotion: z.string().optional(),
 });
 
 export type FormDataNewNote = z.infer<typeof newNoteSchema>;
@@ -23,9 +21,6 @@ export type FormDataNewNote = z.infer<typeof newNoteSchema>;
 export const editNoteSchema = z.object({
   title: z.string().min(1, { message: "O título deve ser informado." }),
   image: optionalUrlSchema,
-  NoteEmotion: z
-    .union([z.literal("NONE"), z.literal(""), z.nativeEnum(NoteEmotion)])
-    .optional(),
 });
 
 export type FormDataEditNote = z.infer<typeof editNoteSchema>;
