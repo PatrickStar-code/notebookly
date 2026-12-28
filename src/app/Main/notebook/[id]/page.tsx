@@ -5,6 +5,7 @@ import { ArrowLeft, Calendar, FileText, Plus } from "lucide-react";
 import DrawnButton from "@/app/_components/drawnButton";
 import { DialogNewNote } from "@/app/_components/dialogNewNote";
 import { emotionTranslations } from "@/app/_constants/emotion";
+import { NoteEmotion } from "@prisma/client";
 import Link from "next/link";
 
 export default async function NotesPage({
@@ -14,7 +15,11 @@ export default async function NotesPage({
 }) {
   const data = await getNotes(params.id);
 
-  const emotionCounts = data.notes.reduce(
+  const notesWithEmotion = data.notes.filter(
+    (note) => note.Emotion && note.Emotion !== NoteEmotion.NEUTRAL
+  );
+
+  const emotionCounts = notesWithEmotion.reduce(
     (acc: Record<string, number>, note) => {
       acc[note.Emotion] = (acc[note.Emotion] || 0) + 1;
       return acc;
@@ -67,7 +72,7 @@ export default async function NotesPage({
       </header>
 
       {/* Seção de Sentimentos */}
-      {data.notes.length > 0 && (
+      {notesWithEmotion.length > 0 && (
         <section className="relative bg-[#FFFDF9] dark:bg-[#222227] border-2 border-stone-900 dark:border-stone-200 rounded-2xl p-6 pt-7 shadow-[5px_5px_0px_#1c1917] dark:shadow-[5px_5px_0px_#000]">
           <div
             aria-hidden="true"
@@ -85,7 +90,7 @@ export default async function NotesPage({
                 ] ?? "😐 Neutro";
               const [emoji, ...rest] = label.split(" ");
               const name = rest.join(" ");
-              const pct = Math.round((count / data.notes.length) * 100);
+              const pct = Math.round((count / notesWithEmotion.length) * 100);
 
               return (
                 <div

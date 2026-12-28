@@ -12,7 +12,10 @@ export default async function CreateNewNote(data: FormDataNewNote & { NotebookId
         return null;
     }
 
-    const emotion = NoteEmotion[data.NoteEmotion as keyof typeof NoteEmotion] || NoteEmotion.NEUTRAL; // Padrão 'NEUTRAL'
+    const emotion =
+        !data.NoteEmotion || data.NoteEmotion === "NONE"
+            ? NoteEmotion.NEUTRAL
+            : NoteEmotion[data.NoteEmotion as keyof typeof NoteEmotion] || NoteEmotion.NEUTRAL; // Padrão 'NEUTRAL'
 
 
 

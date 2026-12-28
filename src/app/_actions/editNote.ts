@@ -13,7 +13,10 @@ export default async function EditNote(data: FormDataEditNote & { NotebookId: st
         return null;
     }
 
-    const emotion = NoteEmotion[data.NoteEmotion as keyof typeof NoteEmotion] || NoteEmotion.NEUTRAL;
+    const emotion =
+        !data.NoteEmotion || data.NoteEmotion === "NONE"
+            ? NoteEmotion.NEUTRAL
+            : NoteEmotion[data.NoteEmotion as keyof typeof NoteEmotion] || NoteEmotion.NEUTRAL;
 
 
     const notebook = await db.noteModel.update({

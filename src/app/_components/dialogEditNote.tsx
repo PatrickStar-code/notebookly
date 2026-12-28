@@ -43,18 +43,30 @@ export function DialogEditNote({
     handleSubmit,
     formState: { errors },
     setValue,
+    watch,
+    reset,
   } = useForm<FormDataEditNote>({
     resolver: zodResolver(editNoteSchema),
     defaultValues: {
       title: NoteInfo.title,
       image: NoteInfo.image,
-      NoteEmotion: NoteInfo.Emotion as NoteEmotion,
+      NoteEmotion:
+        NoteInfo.Emotion === NoteEmotion.NEUTRAL ? "NONE" : NoteInfo.Emotion,
     },
   });
 
+  const noteEmotion = watch("NoteEmotion");
+
   useEffect(() => {
-    setValue("NoteEmotion", NoteInfo.Emotion as NoteEmotion);
-  }, [NoteInfo.Emotion, setValue]);
+    if (open) {
+      reset({
+        title: NoteInfo.title,
+        image: NoteInfo.image,
+        NoteEmotion:
+          NoteInfo.Emotion === NoteEmotion.NEUTRAL ? "NONE" : NoteInfo.Emotion,
+      });
+    }
+  }, [open, NoteInfo.title, NoteInfo.image, NoteInfo.Emotion, reset]);
 
   async function onSubmit(data: FormDataEditNote) {
     const isDark = document.documentElement.classList.contains("dark");
@@ -84,7 +96,7 @@ export function DialogEditNote({
             Editar Nota
           </DialogTitle>
           <DialogDescription className="text-stone-600 dark:text-stone-300">
-            Atualize o título, capa ou sentimento da sua nota.
+            Atualize o título, capa ou sentimento opcional da sua nota.
           </DialogDescription>
         </DialogHeader>
 
@@ -139,24 +151,30 @@ export function DialogEditNote({
 
           <div className="flex flex-col gap-1.5">
             <label className="text-xs font-extrabold uppercase tracking-wider text-stone-700 dark:text-stone-300">
-              Sentimento
+              Sentimento (opcional)
             </label>
             <Select
-              defaultValue={NoteInfo.Emotion}
+              value={noteEmotion || "NONE"}
               onValueChange={(value) =>
-                setValue("NoteEmotion", value as NoteEmotion)
+                setValue(
+                  "NoteEmotion",
+                  value === "NONE" ? "NONE" : (value as NoteEmotion)
+                )
               }
-              aria-label="Selecione a emoção da nota"
+              aria-label="Selecione o sentimento da nota (opcional)"
             >
               <SelectTrigger className="w-full bg-[#FFFDF9] dark:bg-[#1B1B1F] border-2 border-stone-900 dark:border-stone-200 rounded-lg font-semibold shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000]">
-                <SelectValue placeholder="Escolha o sentimento" />
+                <SelectValue placeholder="Sem sentimento" />
               </SelectTrigger>
               <SelectContent className="bg-[#FFFDF9] dark:bg-[#222227] border-2 border-stone-900 dark:border-stone-200 rounded-xl shadow-[4px_4px_0px_#1c1917]">
-                {Object.values(NoteEmotion).map((emotion) => (
-                  <SelectItem key={emotion} value={emotion}>
-                    {emotionTranslations[emotion]}
-                  </SelectItem>
-                ))}
+                <SelectItem value="NONE">Sem sentimento</SelectItem>
+                {Object.values(NoteEmotion)
+                  .filter((emotion) => emotion !== NoteEmotion.NEUTRAL)
+                  .map((emotion) => (
+                    <SelectItem key={emotion} value={emotion}>
+                      {emotionTranslations[emotion]}
+                    </SelectItem>
+                  ))}
               </SelectContent>
             </Select>
             {errors.NoteEmotion && (

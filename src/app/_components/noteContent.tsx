@@ -6,7 +6,7 @@ import { BookOpen, FileText, Search, X } from "lucide-react";
 import DrawnButton from "@/app/_components/drawnButton";
 import { emotionTranslations } from "@/app/_constants/emotion";
 import Link from "next/link";
-import { NoteModel } from "@prisma/client";
+import { NoteEmotion, NoteModel } from "@prisma/client";
 
 export default function NoteContent({ data }: { data: NoteModel[] }) {
   const [searchTerm, setSearchTerm] = useState("");
@@ -15,7 +15,11 @@ export default function NoteContent({ data }: { data: NoteModel[] }) {
     note.title.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const emotionCounts = filteredNotes.reduce(
+  const notesWithEmotion = filteredNotes.filter(
+    (note) => note.Emotion && note.Emotion !== NoteEmotion.NEUTRAL
+  );
+
+  const emotionCounts = notesWithEmotion.reduce(
     (acc: Record<string, number>, note) => {
       acc[note.Emotion] = (acc[note.Emotion] || 0) + 1;
       return acc;
@@ -74,7 +78,7 @@ export default function NoteContent({ data }: { data: NoteModel[] }) {
       </div>
 
       {/* Distribuição de Sentimentos */}
-      {filteredNotes.length > 0 && (
+      {notesWithEmotion.length > 0 && (
         <section className="relative bg-[#FFFDF9] dark:bg-[#222227] border-2 border-stone-900 dark:border-stone-200 rounded-2xl p-6 pt-7 shadow-[5px_5px_0px_#1c1917] dark:shadow-[5px_5px_0px_#000]">
           <div
             aria-hidden="true"
@@ -92,7 +96,7 @@ export default function NoteContent({ data }: { data: NoteModel[] }) {
                 ] ?? "😐 Neutro";
               const [emoji, ...rest] = label.split(" ");
               const name = rest.join(" ");
-              const pct = Math.round((count / filteredNotes.length) * 100);
+              const pct = Math.round((count / notesWithEmotion.length) * 100);
 
               return (
                 <div

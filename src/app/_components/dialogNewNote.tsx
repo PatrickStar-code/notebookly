@@ -30,7 +30,7 @@ import { FormDataNewNote, newNoteSchema } from "../_schemas/note";
 const defaultValues: FormDataNewNote = {
   title: "",
   image: "",
-  NoteEmotion: NoteEmotion.NEUTRAL,
+  NoteEmotion: "NONE",
 };
 
 export function DialogNewNote({
@@ -143,22 +143,25 @@ export function DialogNewNote({
               htmlFor="NoteEmotion"
               className="text-xs font-extrabold uppercase tracking-wider text-stone-700 dark:text-stone-300"
             >
-              Sentimento
+              Sentimento (opcional)
             </label>
             <Select
-              value={noteEmotion}
+              value={noteEmotion || "NONE"}
               onValueChange={(value) => setValue("NoteEmotion", value)}
-              aria-label="Selecione a emoção da nota"
+              aria-label="Selecione o sentimento da nota (opcional)"
             >
               <SelectTrigger className="w-full bg-[#FFFDF9] dark:bg-[#1B1B1F] border-2 border-stone-900 dark:border-stone-200 rounded-lg font-semibold shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000]">
-                <SelectValue placeholder="Escolha o sentimento" />
+                <SelectValue placeholder="Sem sentimento" />
               </SelectTrigger>
               <SelectContent className="bg-[#FFFDF9] dark:bg-[#222227] border-2 border-stone-900 dark:border-stone-200 rounded-xl shadow-[4px_4px_0px_#1c1917]">
-                {Object.values(NoteEmotion).map((emotion) => (
-                  <SelectItem key={emotion} value={emotion}>
-                    {emotionTranslations[emotion]}
-                  </SelectItem>
-                ))}
+                <SelectItem value="NONE">Sem sentimento</SelectItem>
+                {Object.values(NoteEmotion)
+                  .filter((emotion) => emotion !== NoteEmotion.NEUTRAL)
+                  .map((emotion) => (
+                    <SelectItem key={emotion} value={emotion}>
+                      {emotionTranslations[emotion]}
+                    </SelectItem>
+                  ))}
               </SelectContent>
             </Select>
             {errors.NoteEmotion && (
