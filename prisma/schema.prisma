@@ -20,14 +20,20 @@ model UserModel {
 }
 
 model NotebookModel {
-  id        String      @id @default(cuid())
-  title     String
-  image     String      @default("")
-  userId    String
-  createdAt DateTime    @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
-  user      UserModel   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  notes     NoteModel[]
+  id          String      @id @default(cuid())
+  title       String
+  description String      @default("")
+  image       String      @default("")
+  coverColor  String      @default("#f59e0b")
+  accentColor String      @default("#0284c7")
+  coverStyle  String      @default("classic")
+  icon        String      @default("book")
+  category    String      @default("")
+  userId      String
+  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
+  user        UserModel   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notes       NoteModel[]
 
   @@index([userId, createdAt(sort: Desc)])
 }
@@ -61,6 +67,7 @@ model NoteModel {
   title      String
   image      String        @default("")
   content    String        @default("")
+  isPinned   Boolean       @default(false)
   Emotion    NoteEmotion   @default(NEUTRAL)
   notebookId String
   createdAt  DateTime      @default(now()) @db.Timestamptz(3)
@@ -68,6 +75,7 @@ model NoteModel {
   notebook   NotebookModel @relation(fields: [notebookId], references: [id], onDelete: Cascade)
 
   @@index([notebookId, createdAt(sort: Desc)])
+  @@index([notebookId, isPinned(sort: Desc), updatedAt(sort: Desc)])
 }
 
 model DiaryEntryModel {

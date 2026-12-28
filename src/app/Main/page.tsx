@@ -10,6 +10,11 @@ export default async function Home() {
     where: {
       userId: session?.user?.id,
     },
+    include: {
+      _count: {
+        select: { notes: true },
+      },
+    },
     orderBy: {
       createdAt: "desc",
     },
