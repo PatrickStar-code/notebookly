@@ -419,6 +419,9 @@ export default function Editor({ note, notebookTitle }: EditorProps) {
               key={activeSubNote.id}
               strokes={activeSubNote.strokes}
               onChange={handleStrokesChange}
+              title={`${note.title} — ${activeSubNote.title}`}
+              onSave={handleSave}
+              saving={loading}
             />
           )}
 
