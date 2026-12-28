@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Edu_NSW_ACT_Foundation } from "next/font/google";
 import "./globals.css";
 import ToggleButtom from "./_components/toggleButtom";
+import SketchToastProvider from "./_components/sketchToastProvider";
 import "react-toastify/dist/ReactToastify.css";
 
 export const metadata: Metadata = {
@@ -26,7 +27,8 @@ export default async function RootLayout({
       </head>
       <body className={`${edu.variable} antialiased h-screen`}>
         {children}
-        <div className="h-12 fixed right-2 lg:right-8 bottom-2">
+        <SketchToastProvider />
+        <div className="h-12 fixed right-2 lg:right-8 bottom-2 z-50">
           <ToggleButtom />
         </div>
       </body>

@@ -5,7 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { useState } from "react";
 import { hashSync } from "bcrypt-ts";
-import { toast, ToastContainer } from "react-toastify";
+import { toast } from "react-toastify";
 import registerUser from "../_actions/register";
 import { FormDataRegister, registerSchema } from "../_schemas/auth";
 
@@ -215,17 +215,6 @@ export default function RegisterForm() {
           {loading ? "Criando caderno..." : "Cadastrar"}
         </button>
       </form>
-      <ToastContainer
-        position="bottom-left"
-        autoClose={5000}
-        hideProgressBar={false}
-        newestOnTop={false}
-        closeOnClick
-        rtl={false}
-        pauseOnFocusLoss
-        draggable
-        pauseOnHover
-      />
     </>
   );
 }

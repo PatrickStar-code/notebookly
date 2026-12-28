@@ -1,6 +1,5 @@
 import Editor from "@/app/_components/editor";
 import db from "@/lib/db";
-import { ToastContainer } from "react-toastify";
 
 export default async function NotesPage({
   params,
@@ -13,21 +12,8 @@ export default async function NotesPage({
   });
 
   return (
-    <>
-      <div className="py-2">
-        <Editor note={note} notebookTitle={note.notebook?.title} />
-      </div>
-      <ToastContainer
-        position="bottom-left"
-        autoClose={5000}
-        hideProgressBar={false}
-        newestOnTop={false}
-        closeOnClick
-        rtl={false}
-        pauseOnFocusLoss
-        draggable
-        pauseOnHover
-      />
-    </>
+    <div className="py-2">
+      <Editor note={note} notebookTitle={note.notebook?.title} />
+    </div>
   );
 }

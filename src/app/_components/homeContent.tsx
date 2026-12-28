@@ -3,7 +3,6 @@
 import React, { useState } from "react";
 import { DialogNewNoteboock } from "../_components/dialogNewNotebook";
 import { BookOpen, Plus, Search, X } from "lucide-react";
-import { ToastContainer } from "react-toastify";
 import DrawnButton from "../_components/drawnButton";
 import NotebookCard from "../_components/cardNotebook";
 import { NotebookModel } from "@prisma/client";
@@ -111,18 +110,6 @@ export default function HomeContent({
           </div>
         </div>
       )}
-
-      <ToastContainer
-        position="bottom-left"
-        autoClose={5000}
-        hideProgressBar={false}
-        newestOnTop={false}
-        closeOnClick
-        rtl={false}
-        pauseOnFocusLoss
-        draggable
-        pauseOnHover
-      />
     </div>
   );
 }
