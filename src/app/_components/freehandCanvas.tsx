@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState, useEffect, useCallback } from "react";
+import React, { useRef, useState, useEffect, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import {
   Eraser,
@@ -48,9 +48,24 @@ const STROKE_SIZES = [
 // Coordenadas normalizadas em uma folha base de 1000 x 620
 const LOGICAL_WIDTH = 1000;
 const LOGICAL_HEIGHT = 620;
-const MIN_ZOOM = 0.5;
+const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 2.5;
 const ZOOM_STEP = 0.25;
+const CONTENT_MARGIN = 80;
+const MAX_CANVAS_DIM = 4096;
+const MAX_CANVAS_PIXELS = 12_000_000;
+
+function getEffectiveDpr(displayWidth: number, displayHeight: number): number {
+  const dpr = window.devicePixelRatio || 1;
+  const maxByDim = Math.min(
+    MAX_CANVAS_DIM / Math.max(1, displayWidth),
+    MAX_CANVAS_DIM / Math.max(1, displayHeight)
+  );
+  const maxByArea = Math.sqrt(
+    MAX_CANVAS_PIXELS / Math.max(1, displayWidth * displayHeight)
+  );
+  return Math.max(0.5, Math.min(dpr, maxByDim, maxByArea));
+}
 
 function resolveStrokeColor(color: string, isDark: boolean): string {
   if (color === "ink") {
@@ -208,11 +223,19 @@ export default function FreehandCanvas({
   const [stylusDetected, setStylusDetected] = useState<boolean>(false);
   const [paperStyle, setPaperStyle] = useState<"ruled" | "dots">("ruled");
   const [zoom, setZoom] = useState<number>(1);
+  const [viewportSize, setViewportSize] = useState<{
+    width: number;
+    height: number;
+  }>({ width: 0, height: 0 });
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [toolbarHidden, setToolbarHidden] = useState<boolean>(false);
   const [isMounted, setIsMounted] = useState<boolean>(false);
 
   const enteredNativeFullscreenRef = useRef<boolean>(false);
+  const logicalSizeRef = useRef<{ width: number; height: number }>({
+    width: LOGICAL_WIDTH,
+    height: LOGICAL_HEIGHT,
+  });
 
   const [redoStack, setRedoStack] = useState<Stroke[][]>([]);
   const [history, setHistory] = useState<Stroke[][]>([]);
@@ -236,8 +259,40 @@ export default function FreehandCanvas({
     strokes: Stroke[] | null;
     width: number;
     height: number;
+    logicalWidth: number;
+    logicalHeight: number;
     isDark: boolean;
-  }>({ strokes: null, width: 0, height: 0, isDark: false });
+  }>({
+    strokes: null,
+    width: 0,
+    height: 0,
+    logicalWidth: LOGICAL_WIDTH,
+    logicalHeight: LOGICAL_HEIGHT,
+    isDark: false,
+  });
+
+  const contentBounds = useMemo(() => {
+    let maxX = LOGICAL_WIDTH;
+    let maxY = LOGICAL_HEIGHT;
+    for (const s of strokes) {
+      for (const pt of s.points) {
+        if (pt.x + CONTENT_MARGIN > maxX) maxX = pt.x + CONTENT_MARGIN;
+        if (pt.y + CONTENT_MARGIN > maxY) maxY = pt.y + CONTENT_MARGIN;
+      }
+    }
+    return { width: maxX, height: maxY };
+  }, [strokes]);
+
+  const vpW = viewportSize.width > 0 ? viewportSize.width : LOGICAL_WIDTH;
+  const vpH = viewportSize.height > 0 ? viewportSize.height : LOGICAL_HEIGHT;
+  const baseScale = vpW / LOGICAL_WIDTH;
+  const scale = baseScale * zoom;
+  const logicalWidth = Math.max(contentBounds.width, vpW / scale);
+  const logicalHeight = Math.max(contentBounds.height, vpH / scale);
+  const sheetWidthPx = Math.max(vpW, Math.round(logicalWidth * scale));
+  const sheetHeightPx = Math.max(vpH, Math.round(logicalHeight * scale));
+
+  logicalSizeRef.current = { width: logicalWidth, height: logicalHeight };
 
   const onChangeRef = useRef(onChange);
   const penOnlyRef = useRef(penOnly);
@@ -265,7 +320,6 @@ export default function FreehandCanvas({
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      const dpr = window.devicePixelRatio || 1;
       const displayWidth = canvas.clientWidth;
       const displayHeight = canvas.clientHeight;
       if (displayWidth === 0 || displayHeight === 0) return;
@@ -278,9 +332,11 @@ export default function FreehandCanvas({
       }
 
       if (live) {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        const scaleX = displayWidth / LOGICAL_WIDTH;
-        const scaleY = displayHeight / LOGICAL_HEIGHT;
+        const effectiveDpr = getEffectiveDpr(displayWidth, displayHeight);
+        ctx.setTransform(effectiveDpr, 0, 0, effectiveDpr, 0, 0);
+        const { width: logicalW, height: logicalH } = logicalSizeRef.current;
+        const scaleX = displayWidth / logicalW;
+        const scaleY = displayHeight / logicalH;
         const isDark = document.documentElement.classList.contains("dark");
         drawStroke(ctx, live, scaleX, scaleY, isDark);
       }
@@ -294,13 +350,14 @@ export default function FreehandCanvas({
       const committed = getCommittedCanvas();
       if (!canvas || !committed) return;
 
-      const dpr = window.devicePixelRatio || 1;
       const displayWidth = canvas.clientWidth;
       const displayHeight = canvas.clientHeight;
       if (displayWidth === 0 || displayHeight === 0) return;
 
-      const targetW = Math.round(displayWidth * dpr);
-      const targetH = Math.round(displayHeight * dpr);
+      const effectiveDpr = getEffectiveDpr(displayWidth, displayHeight);
+      const targetW = Math.round(displayWidth * effectiveDpr);
+      const targetH = Math.round(displayHeight * effectiveDpr);
+      const { width: logicalW, height: logicalH } = logicalSizeRef.current;
       const isDark = document.documentElement.classList.contains("dark");
 
       const sizeChanged =
@@ -316,6 +373,8 @@ export default function FreehandCanvas({
         meta.strokes === strokesToDraw &&
         meta.width === targetW &&
         meta.height === targetH &&
+        meta.logicalWidth === logicalW &&
+        meta.logicalHeight === logicalH &&
         meta.isDark === isDark
       ) {
         compositeFrame(currentStrokeRef.current);
@@ -334,11 +393,11 @@ export default function FreehandCanvas({
       const cctx = committed.getContext("2d");
       if (!cctx) return;
 
-      cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cctx.setTransform(effectiveDpr, 0, 0, effectiveDpr, 0, 0);
       cctx.clearRect(0, 0, displayWidth, displayHeight);
 
-      const scaleX = displayWidth / LOGICAL_WIDTH;
-      const scaleY = displayHeight / LOGICAL_HEIGHT;
+      const scaleX = displayWidth / logicalW;
+      const scaleY = displayHeight / logicalH;
 
       for (const s of strokesToDraw) {
         drawStroke(cctx, s, scaleX, scaleY, isDark);
@@ -348,6 +407,8 @@ export default function FreehandCanvas({
         strokes: strokesToDraw,
         width: targetW,
         height: targetH,
+        logicalWidth: logicalW,
+        logicalHeight: logicalH,
         isDark,
       };
 
@@ -362,13 +423,14 @@ export default function FreehandCanvas({
       const committed = getCommittedCanvas();
       if (!canvas || !committed) return;
 
-      const dpr = window.devicePixelRatio || 1;
       const displayWidth = canvas.clientWidth;
       const displayHeight = canvas.clientHeight;
       if (displayWidth === 0 || displayHeight === 0) return;
 
-      const targetW = Math.round(displayWidth * dpr);
-      const targetH = Math.round(displayHeight * dpr);
+      const effectiveDpr = getEffectiveDpr(displayWidth, displayHeight);
+      const targetW = Math.round(displayWidth * effectiveDpr);
+      const targetH = Math.round(displayHeight * effectiveDpr);
+      const { width: logicalW, height: logicalH } = logicalSizeRef.current;
       if (
         canvas.width !== targetW ||
         canvas.height !== targetH ||
@@ -383,16 +445,18 @@ export default function FreehandCanvas({
       if (!cctx) return;
 
       const isDark = document.documentElement.classList.contains("dark");
-      const scaleX = displayWidth / LOGICAL_WIDTH;
-      const scaleY = displayHeight / LOGICAL_HEIGHT;
+      const scaleX = displayWidth / logicalW;
+      const scaleY = displayHeight / logicalH;
 
-      cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cctx.setTransform(effectiveDpr, 0, 0, effectiveDpr, 0, 0);
       drawStroke(cctx, stroke, scaleX, scaleY, isDark);
 
       renderedMetaRef.current = {
         strokes: nextStrokes,
         width: targetW,
         height: targetH,
+        logicalWidth: logicalW,
+        logicalHeight: logicalH,
         isDark,
       };
 
@@ -434,7 +498,7 @@ export default function FreehandCanvas({
       const canvas = canvasRef.current;
       if (!canvas) return;
       const rect = canvasRectRef.current ?? canvas.getBoundingClientRect();
-      const scaleX = rect.width / LOGICAL_WIDTH;
+      const scaleX = rect.width / logicalSizeRef.current.width;
       const diameter = Math.max(8, sizeRef.current * 3.2 * scaleX);
       const radius = diameter / 2;
       el.style.display = "block";
@@ -458,8 +522,36 @@ export default function FreehandCanvas({
   }, []);
 
   useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+
+    const measure = () => {
+      const w = viewport.clientWidth;
+      const h = viewport.clientHeight;
+      setViewportSize((prev) =>
+        prev.width === w && prev.height === h ? prev : { width: w, height: h }
+      );
+    };
+
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(viewport);
+
+    return () => {
+      ro.disconnect();
+    };
+  }, [isFullscreen, toolbarHidden]);
+
+  useEffect(() => {
     rebuildCommittedCanvas(strokes);
-  }, [strokes, zoom, isFullscreen, rebuildCommittedCanvas]);
+  }, [
+    strokes,
+    zoom,
+    isFullscreen,
+    logicalWidth,
+    logicalHeight,
+    rebuildCommittedCanvas,
+  ]);
 
   useEffect(() => {
     const raf = window.requestAnimationFrame(() => {
@@ -743,8 +835,9 @@ export default function FreehandCanvas({
     ev: { clientX: number; clientY: number; pointerType: string; pressure: number },
     rect: DOMRect
   ): StrokePoint => {
-    const x = ((ev.clientX - rect.left) / rect.width) * LOGICAL_WIDTH;
-    const y = ((ev.clientY - rect.top) / rect.height) * LOGICAL_HEIGHT;
+    const { width: logicalW, height: logicalH } = logicalSizeRef.current;
+    const x = ((ev.clientX - rect.left) / rect.width) * logicalW;
+    const y = ((ev.clientY - rect.top) / rect.height) * logicalH;
     const p =
       ev.pointerType === "pen" && ev.pressure > 0 ? Math.min(1, ev.pressure) : 0.5;
     return {
@@ -1236,6 +1329,25 @@ export default function FreehandCanvas({
     </div>
   );
 
+  const lineStep = Math.max(10, Math.round(32 * scale * 10) / 10);
+  const dotStep = Math.max(8, Math.round(22 * scale * 10) / 10);
+  const dotRadius = Math.max(0.8, Math.min(2.2, 1.25 * scale));
+  const paperBackgroundStyle: React.CSSProperties =
+    paperStyle === "ruled"
+      ? {
+          backgroundImage: `repeating-linear-gradient(to bottom, transparent 0px, transparent ${Math.max(
+            9,
+            lineStep - 1
+          )}px, var(--paper-line) ${Math.max(
+            9,
+            lineStep - 1
+          )}px, var(--paper-line) ${lineStep}px)`,
+        }
+      : {
+          backgroundImage: `radial-gradient(var(--paper-dot) ${dotRadius}px, transparent ${dotRadius}px)`,
+          backgroundSize: `${dotStep}px ${dotStep}px`,
+        };
+
   const canvasViewport = (
     <div
       ref={viewportRef}
@@ -1243,18 +1355,21 @@ export default function FreehandCanvas({
       onScroll={handleViewportScroll}
       className={
         isFullscreen
-          ? "flex-1 min-h-0 w-full overflow-auto rounded-xl border-2 border-stone-900 dark:border-stone-200 shadow-[4px_4px_0px_#1c1917] dark:shadow-[4px_4px_0px_#000] bg-stone-200/70 dark:bg-[#101014] p-2 sm:p-3"
-          : "w-full max-h-[540px] overflow-auto rounded-xl border-2 border-stone-900 dark:border-stone-200 shadow-[4px_4px_0px_#1c1917] dark:shadow-[4px_4px_0px_#000] bg-stone-200/70 dark:bg-[#141418] p-2 sm:p-3"
+          ? "flex-1 min-h-0 w-full overflow-auto rounded-xl border-2 border-stone-900 dark:border-stone-200 shadow-[4px_4px_0px_#1c1917] dark:shadow-[4px_4px_0px_#000] bg-[#fffdf9] dark:bg-[#1f1f24] p-0"
+          : "w-full h-[460px] sm:h-[520px] overflow-auto rounded-xl border-2 border-stone-900 dark:border-stone-200 shadow-[4px_4px_0px_#1c1917] dark:shadow-[4px_4px_0px_#000] bg-[#fffdf9] dark:bg-[#1f1f24] p-0"
       }
     >
       <div
         ref={sheetRef}
         style={{
-          width: `${Math.round(zoom * 100)}%`,
-          minWidth: zoom < 1 ? undefined : "100%",
+          width: `${sheetWidthPx}px`,
+          height: `${sheetHeightPx}px`,
+          ...paperBackgroundStyle,
         }}
-        className={`relative mx-auto aspect-[1000/620] min-h-[360px] rounded-lg border border-stone-900/20 dark:border-stone-600/40 overflow-hidden select-none transition-[width] duration-150 ${
-          paperStyle === "ruled" ? "bg-ruled-paper" : "bg-sketch-grid"
+        className={`relative overflow-hidden select-none ${
+          paperStyle === "ruled"
+            ? "bg-[#fffdf9] dark:bg-[#1f1f24] [--paper-line:#e7dfd1] dark:[--paper-line:#2f2f38]"
+            : "bg-[#faf6ee] dark:bg-[#161619] [--paper-dot:#d6cbb8] dark:[--paper-dot:#2d2d34]"
         }`}
       >
         <canvas
@@ -1272,7 +1387,7 @@ export default function FreehandCanvas({
             WebkitUserSelect: "none",
             WebkitTouchCallout: "none",
           }}
-          className={`w-full h-full block ${
+          className={`absolute inset-0 w-full h-full block ${
             activeTool === "eraser" ? "cursor-none" : "cursor-crosshair"
           }`}
         />
