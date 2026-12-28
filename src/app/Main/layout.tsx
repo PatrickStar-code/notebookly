@@ -14,44 +14,39 @@ export default async function PagesLayout({
   const links: ILink[] = [
     {
       title: "Cadernos",
-      icon: (
-        <IconNotebook className="h-full w-5 text-neutral-500 dark:text-neutral-300" />
-      ),
+      icon: <IconNotebook className="h-5 w-5 shrink-0" />,
       href: "/Main",
     },
-
     {
       title: "Notas",
-      icon: (
-        <IconNote className="h-full w-5 text-neutral-500 dark:text-neutral-300" />
-      ),
+      icon: <IconNote className="h-5 w-5 shrink-0" />,
       href: "/Main/note",
     },
   ];
 
   const session = await auth();
-  console.log(session);
-  const infos = await getDescInfo(session?.user?.id as string);
 
   if (!session) {
     return redirect("/");
   }
 
+  const infos = await getDescInfo(session.user?.id as string);
+
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex h-screen overflow-hidden bg-sketch-grid text-stone-900 dark:text-stone-100">
       <Sidebar
         links={links}
-        userName={session?.user?.name ? session.user.name : "Nome Padrão"}
-        userImage={session?.user?.image ? session.user.image : ""} // imagem vazia se não houver
+        userName={session.user?.name ? session.user.name : "Usuário"}
+        userImage={session.user?.image ? session.user.image : ""}
         infos={infos}
       />
 
-      <div className="flex-grow p-6 bg-gray-100 dark:bg-gray-700 overflow-y-auto">
-        {children}
+      <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-8 sm:py-8 pb-24 sm:pb-10">
+        <div className="mx-auto w-full max-w-6xl">{children}</div>
         <div className="block sm:hidden">
           <FloatingDockDemo links={links} />
         </div>
-      </div>
+      </main>
     </div>
   );
 }

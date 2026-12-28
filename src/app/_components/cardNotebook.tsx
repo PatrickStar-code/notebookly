@@ -1,5 +1,4 @@
-import { Notebook, Trash } from "lucide-react";
-import { Card, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { BookOpen, Calendar, Clock, Pencil, Trash2 } from "lucide-react";
 import { NotebookModel } from "@prisma/client";
 import Image from "next/image";
 import { DialogEditNoteboock } from "./dialogEditNotebook";
@@ -10,78 +9,114 @@ import UseformatDateToPortuguese from "../hooks/useFormateToPortuguese";
 
 export default function NotebookCard(props: NotebookModel) {
   return (
-    <div className="flex justify-center p-4">
-      <Card className="w-full sm:w-96 bg-white dark:bg-gray-800 shadow-md rounded-lg p-4 transition-all duration-300 ease-in-out transform hover:-translate-y-2 hover:shadow-lg hover:scale-105">
-        {/* Imagem ou Placeholder */}
-        {props.image ? (
-          <Image
-            src={props.image}
-            alt="Imagem do caderno"
-            width={300}
-            height={300}
-            className="w-full h-48 object-cover rounded-md mb-4"
-          />
-        ) : (
-          <div className="w-full h-48 bg-gray-100 dark:bg-gray-700 rounded-md flex items-center justify-center mb-4">
-            <Notebook size={40} className="text-gray-400 dark:text-gray-500" />
-          </div>
-        )}
+    <article className="relative flex flex-col bg-[#FFFDF9] dark:bg-[#222227] border-2 border-stone-900 dark:border-stone-200 rounded-2xl p-4 pt-5 shadow-[5px_5px_0px_#1c1917] dark:shadow-[5px_5px_0px_#000] transition-all duration-150 ease-in-out hover:shadow-[7px_7px_0px_#1c1917] dark:hover:shadow-[7px_7px_0px_#000] hover:-translate-x-[2px] hover:-translate-y-[2px]">
+      {/* Fita adesiva decorativa */}
+      <div
+        aria-hidden="true"
+        className="absolute -top-3 left-1/2 -translate-x-1/2 w-20 h-5 bg-amber-200/90 dark:bg-amber-400/35 border-2 border-stone-900 dark:border-stone-200 -rotate-2 rounded-sm"
+      />
 
-        {/* Cabeçalho com Ícone e Título */}
-        <CardHeader className="flex items-center space-x-2 mb-2">
-          <Notebook size={24} className="text-gray-700 dark:text-gray-300" />
-          <CardTitle className="text-xl font-semibold text-gray-800 dark:text-white">
+      {/* Capa do caderno */}
+      <Link href={`/Main/notebook/${props.id}`} className="block group">
+        <div className="relative w-full h-44 rounded-xl overflow-hidden border-2 border-stone-900 dark:border-stone-200 bg-amber-50 dark:bg-[#1B1B1F]">
+          {props.image ? (
+            <Image
+              src={props.image}
+              alt={`Capa do caderno ${props.title}`}
+              fill
+              className="object-cover transition-transform duration-300 group-hover:scale-105"
+            />
+          ) : (
+            <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-sketch-grid">
+              <BookOpen
+                size={38}
+                className="text-stone-700 dark:text-amber-300"
+                strokeWidth={2.2}
+              />
+              <span className="font-edu text-sm font-bold text-stone-500 dark:text-stone-400">
+                Caderno sem capa
+              </span>
+            </div>
+          )}
+        </div>
+      </Link>
+
+      {/* Título e datas */}
+      <div className="mt-4 flex-1">
+        <Link
+          href={`/Main/notebook/${props.id}`}
+          className="inline-block max-w-full group"
+        >
+          <h2 className="font-edu text-2xl font-bold text-stone-900 dark:text-stone-100 truncate group-hover:underline decoration-2 decoration-amber-400 underline-offset-4">
             {props.title}
-          </CardTitle>
-        </CardHeader>
+          </h2>
+        </Link>
 
-        {/* Informações de criação e edição */}
-        <div className="flex justify-between text-xs text-gray-400 mt-4 dark:text-gray-300">
-          <div>
-            <div>Criado em:</div>
-            <div>{UseformatDateToPortuguese(props.createdAt)}</div>
+        <div className="mt-3 grid grid-cols-2 gap-2 pt-3 border-t-2 border-dashed border-stone-200 dark:border-stone-700 text-xs text-stone-600 dark:text-stone-400">
+          <div className="flex items-start gap-1.5">
+            <Calendar size={13} className="mt-0.5 shrink-0 text-stone-500" />
+            <div className="min-w-0">
+              <span className="block font-extrabold uppercase tracking-wider text-[10px] text-stone-500 dark:text-stone-400">
+                Criado em
+              </span>
+              <span className="font-semibold text-stone-700 dark:text-stone-200 truncate block">
+                {UseformatDateToPortuguese(props.createdAt)}
+              </span>
+            </div>
           </div>
-          <div>
-            <div>Editado em:</div>
-            <div>{UseformatDateToPortuguese(props.updatedAt)}</div>
+
+          <div className="flex items-start gap-1.5">
+            <Clock size={13} className="mt-0.5 shrink-0 text-stone-500" />
+            <div className="min-w-0">
+              <span className="block font-extrabold uppercase tracking-wider text-[10px] text-stone-500 dark:text-stone-400">
+                Editado em
+              </span>
+              <span className="font-semibold text-stone-700 dark:text-stone-200 truncate block">
+                {UseformatDateToPortuguese(props.updatedAt)}
+              </span>
+            </div>
           </div>
         </div>
+      </div>
 
-        {/* Botão Ver/Editar */}
-        <CardFooter className="flex justify-between mt-6 space-x-2">
-          <div className="flex gap-4">
-            <Link href={`Main/notebook/${props.id}`}>
-              <button className="text-sm text-center px-8 bg-blue-200 hover:bg-blue-300 dark:bg-blue-500 dark:hover:bg-blue-600 py-2 rounded-[0.4em] border-2 border-black dark:border-gray-700 font-extrabold text-black dark:text-white shadow-[0.1em_0.1em] transition-all duration-100 ease-in-out hover:shadow-[0.15em_0.15em] hover:translate-x-[-0.05em] hover:translate-y-[-0.05em] active:shadow-[0.05em_0.05em] active:translate-x-[0.05em] active:translate-y-[0.05em]">
-                Ver
-              </button>
-            </Link>
-            <DialogEditNoteboock
-              trigger={
-                <DrawnButton variant="primary" className="px-4">
-                  Editar
-                </DrawnButton>
-              }
-              NotebookId={props.id}
-              CardInfo={props}
-            />
-          </div>
-          <DialogDeleteNotebook
-            CardProps={props}
+      {/* Ações */}
+      <div className="mt-5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 flex-1">
+          <Link href={`/Main/notebook/${props.id}`} className="flex-1">
+            <DrawnButton variant="primary" className="w-full px-4 py-2">
+              Abrir
+            </DrawnButton>
+          </Link>
+
+          <DialogEditNoteboock
             trigger={
               <DrawnButton
-                variant="danger"
-                rounded
-                icon={
-                  <Trash
-                    size={24}
-                    className="flex items-center justify-center"
-                  />
-                }
-              ></DrawnButton>
+                variant="outline"
+                className="px-3.5 py-2"
+                aria-label={`Editar caderno ${props.title}`}
+              >
+                <Pencil size={15} />
+                <span>Editar</span>
+              </DrawnButton>
             }
+            NotebookId={props.id}
+            CardInfo={props}
           />
-        </CardFooter>
-      </Card>
-    </div>
+        </div>
+
+        <DialogDeleteNotebook
+          CardProps={props}
+          trigger={
+            <DrawnButton
+              variant="danger"
+              rounded
+              aria-label={`Excluir caderno ${props.title}`}
+              className="p-2.5 shrink-0"
+              icon={<Trash2 size={16} />}
+            />
+          }
+        />
+      </div>
+    </article>
   );
 }

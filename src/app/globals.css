@@ -251,14 +251,100 @@
   }
 }
 
-.ql-toolbar {
-  background-color: #f9fafb;
-  border: none;
+.ql-toolbar.ql-snow {
+  background-color: #faf6ee;
+  border: 2px solid #1c1917 !important;
+  border-radius: 0.75rem 0.75rem 0 0;
+  padding: 0.5rem 0.75rem !important;
 }
 
-.ql-toolbar button:hover {
-  background-color: #3b82f6;
-  color: white;
+.dark .ql-toolbar.ql-snow {
+  background-color: #1b1b1f;
+  border-color: #e7e5e4 !important;
+}
+
+.dark .ql-toolbar.ql-snow .ql-stroke {
+  stroke: #e7e5e4;
+}
+
+.dark .ql-toolbar.ql-snow .ql-fill {
+  fill: #e7e5e4;
+}
+
+.dark .ql-toolbar.ql-snow .ql-picker-label {
+  color: #e7e5e4;
+}
+
+.dark .ql-toolbar.ql-snow .ql-picker-options {
+  background-color: #222227;
+  border-color: #e7e5e4 !important;
+  color: #e7e5e4;
+}
+
+.ql-toolbar.ql-snow button:hover,
+.ql-toolbar.ql-snow button.ql-active {
+  background-color: #fde68a;
+  border-radius: 0.375rem;
+}
+
+.dark .ql-toolbar.ql-snow button:hover,
+.dark .ql-toolbar.ql-snow button.ql-active {
+  background-color: #fbbf24;
+}
+
+.dark .ql-toolbar.ql-snow button:hover .ql-stroke,
+.dark .ql-toolbar.ql-snow button.ql-active .ql-stroke {
+  stroke: #1c1917;
+}
+
+.dark .ql-toolbar.ql-snow button:hover .ql-fill,
+.dark .ql-toolbar.ql-snow button.ql-active .ql-fill {
+  fill: #1c1917;
+}
+
+.ql-container.ql-snow {
+  border: 2px solid #1c1917 !important;
+  border-top: none !important;
+  border-radius: 0 0 0.75rem 0.75rem;
+  font-size: 1rem;
+  min-height: 360px;
+}
+
+.dark .ql-container.ql-snow {
+  border-color: #e7e5e4 !important;
+  color: #f5f5f4;
+}
+
+.ql-editor {
+  min-height: 360px;
+  line-height: 2rem;
+  padding: 1.25rem 1.5rem !important;
+}
+
+.ql-editor.ql-blank::before {
+  color: #a8a29e !important;
+  font-style: italic;
+}
+
+/* Fundo pautado estilo folha de caderno */
+.bg-ruled-paper {
+  background-color: #fffdf9;
+  background-image: repeating-linear-gradient(
+    transparent,
+    transparent 31px,
+    #e7dfd1 32px
+  );
+  background-size: 100% 32px;
+}
+
+.dark .bg-ruled-paper {
+  background-color: #1f1f24;
+  background-image: repeating-linear-gradient(
+    transparent,
+    transparent 31px,
+    #2f2f38 32px
+  );
+  background-size: 100% 32px;
 }
 
 /* Fundo pontilhado estilo caderno (dot grid) */

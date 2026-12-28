@@ -22,6 +22,7 @@ export default function RegisterForm() {
       user: "",
       email: "",
       password: "",
+      confirmPassword: "",
       image: "",
     },
   });
@@ -32,9 +33,11 @@ export default function RegisterForm() {
       setLoading(true);
 
       const validatedData = await registerSchema.parseAsync(data);
-      validatedData.password = hashSync(validatedData.password, 10);
+      const { confirmPassword: _confirmPassword, ...payload } = validatedData;
+      void _confirmPassword;
+      payload.password = hashSync(payload.password, 10);
 
-      const response = await registerUser(validatedData);
+      const response = await registerUser(payload);
 
       if (response?.error) {
         toast.error(response.error, {
@@ -47,6 +50,7 @@ export default function RegisterForm() {
       toast.success("Cadastro efetuado com sucesso!", {
         theme: isDark ? "dark" : "light",
       });
+      reset();
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (error: any) {
@@ -61,7 +65,6 @@ export default function RegisterForm() {
       });
     } finally {
       setLoading(false);
-      reset();
     }
   };
 
@@ -146,6 +149,32 @@ export default function RegisterForm() {
           {errors.password && (
             <p className="text-rose-600 dark:text-rose-400 text-xs font-semibold">
               {errors.password.message}
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="confirmPassword"
+            className="text-xs font-extrabold uppercase tracking-wider text-stone-700 dark:text-stone-300"
+          >
+            Confirmar senha *
+          </label>
+          <input
+            className={`text-sm w-full bg-[#FFFDF9] dark:bg-[#1B1B1F] px-3 py-2.5 rounded-lg border-2 font-semibold text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000] transition-all duration-150 ease-in-out focus:outline-none focus:bg-white dark:focus:bg-[#232329] focus:shadow-[4px_4px_0px_#1c1917] dark:focus:shadow-[4px_4px_0px_#000] focus:-translate-x-[1px] focus:-translate-y-[1px] ${
+              errors.confirmPassword
+                ? "border-rose-500"
+                : "border-stone-900 dark:border-stone-200"
+            }`}
+            id="confirmPassword"
+            placeholder="Repita sua senha"
+            type="password"
+            {...register("confirmPassword")}
+            required
+          />
+          {errors.confirmPassword && (
+            <p className="text-rose-600 dark:text-rose-400 text-xs font-semibold">
+              {errors.confirmPassword.message}
             </p>
           )}
         </div>

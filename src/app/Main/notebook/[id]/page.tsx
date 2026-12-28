@@ -1,13 +1,12 @@
 import getNotes from "@/app/_actions/getNotes";
 import NoteCard from "@/app/_components/cardNote";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import UseformatDateToPortuguese from "@/app/hooks/useFormateToPortuguese";
-import { Plus } from "lucide-react";
+import { ArrowLeft, Calendar, FileText, Plus } from "lucide-react";
 import { ToastContainer } from "react-toastify";
 import DrawnButton from "@/app/_components/drawnButton";
 import { DialogNewNote } from "@/app/_components/dialogNewNote";
 import { emotionTranslations } from "@/app/_constants/emotion";
-import Image from "next/image";
+import Link from "next/link";
 
 export default async function NotesPage({
   params,
@@ -16,7 +15,6 @@ export default async function NotesPage({
 }) {
   const data = await getNotes(params.id);
 
-  // Contando os sentimentos para exibir no gráfico
   const emotionCounts = data.notes.reduce(
     (acc: Record<string, number>, note) => {
       acc[note.Emotion] = (acc[note.Emotion] || 0) + 1;
@@ -26,125 +24,117 @@ export default async function NotesPage({
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
+      {/* Navegação de retorno */}
+      <div>
+        <Link href="/Main" className="inline-block">
+          <DrawnButton variant="outline" className="px-4 py-1.5 text-xs">
+            <ArrowLeft size={15} />
+            <span>Voltar aos Cadernos</span>
+          </DrawnButton>
+        </Link>
+      </div>
+
       {/* Cabeçalho do Caderno */}
-      <div className="flex flex-col items-center mb-8">
-        <h1 className="text-4xl md:text-6xl font-bold text-center font-edu">
-          Caderno {data.notebook?.title}
-        </h1>
-        <p className="text-2xl text-gray-600 dark:text-gray-400 mt-2 font-edu">
-          Criado em:{" "}
-          {UseformatDateToPortuguese(data.notebook?.createdAt as Date)}
-        </p>
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between pb-5 border-b-2 border-dashed border-stone-300 dark:border-stone-700">
+        <div>
+          <div className="flex flex-wrap items-center gap-2 mb-3">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-amber-200/90 dark:bg-amber-400/25 text-stone-900 dark:text-amber-200 border-2 border-stone-900 dark:border-stone-200 shadow-[2px_2px_0px_#1c1917] dark:shadow-[2px_2px_0px_#000]">
+              <FileText size={13} />
+              {data.notes.length} nota{data.notes.length !== 1 ? "s" : ""}
+            </span>
+            {data.notebook?.createdAt && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FFFDF9] dark:bg-[#222227] text-stone-700 dark:text-stone-300 border-2 border-stone-900 dark:border-stone-200 shadow-[2px_2px_0px_#1c1917] dark:shadow-[2px_2px_0px_#000]">
+                <Calendar size={13} />
+                Criado em {UseformatDateToPortuguese(data.notebook.createdAt)}
+              </span>
+            )}
+          </div>
+
+          <h1 className="font-edu text-4xl sm:text-5xl lg:text-6xl font-bold text-stone-900 dark:text-stone-100 leading-tight">
+            {data.notebook?.title ?? "Caderno"}
+          </h1>
+        </div>
+
         <DialogNewNote
           NoteBookId={data.notebook?.id as string}
           trigger={
-            <div>
-              <DrawnButton
-                variant="outline"
-                className="lg:flex lg:fixed hidden items-center gap-2 top-12 right-8 z-40"
-              >
-                Criar Nota <Plus size={16} />
-              </DrawnButton>
-              <DrawnButton
-                variant="outline"
-                className="fixed flex lg:hidden items-center py-[0.5rem] px-[0.5rem] right-8 top-12 z-40 rounded-full"
-              >
-                <Plus size={16} />
-              </DrawnButton>
-            </div>
+            <DrawnButton variant="primary" className="self-start sm:self-auto px-5 py-2.5">
+              <Plus size={18} />
+              <span>Nova Nota</span>
+            </DrawnButton>
           }
         />
-      </div>
+      </header>
 
       {/* Seção de Sentimentos */}
       {data.notes.length > 0 && (
-        <Card className="bg-gray-50 dark:bg-gray-900 shadow-lg rounded-lg">
-          <CardHeader>
-            <CardTitle className="text-center text-2xl font-semibold text-gray-800 dark:text-gray-100">
-              Distribuição de Sentimentos
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-4 justify-center">
-            {Object.entries(emotionCounts).map(([emotion, count]) => (
-              <div
-                key={emotion}
-                className="flex flex-col items-center bg-gray-100 dark:bg-gray-800 p-4 rounded-lg shadow-md space-y-2 w-36"
-              >
-                {/* Emote acima */}
-                <span className="text-3xl">
-                  {
-                    emotionTranslations[
-                      emotion as keyof typeof emotionTranslations
-                    ].split(" ")[0]
-                  }
-                </span>
-                {/* Texto abaixo */}
-                <span
-                  className={`capitalize text-lg font-medium text-center ${
-                    count > 0
-                      ? "text-gray-800 dark:text-gray-100"
-                      : "text-gray-400"
-                  }`}
+        <section className="relative bg-[#FFFDF9] dark:bg-[#222227] border-2 border-stone-900 dark:border-stone-200 rounded-2xl p-6 pt-7 shadow-[5px_5px_0px_#1c1917] dark:shadow-[5px_5px_0px_#000]">
+          <div
+            aria-hidden="true"
+            className="absolute -top-3 left-1/2 -translate-x-1/2 w-24 h-5 bg-amber-200/90 dark:bg-amber-400/35 border-2 border-stone-900 dark:border-stone-200 -rotate-1 rounded-sm"
+          />
+          <h2 className="font-edu text-2xl sm:text-3xl font-bold text-center text-stone-900 dark:text-stone-100 mb-5">
+            Distribuição de Sentimentos
+          </h2>
+
+          <div className="flex flex-wrap gap-3 justify-center">
+            {Object.entries(emotionCounts).map(([emotion, count]) => {
+              const label =
+                emotionTranslations[
+                  emotion as keyof typeof emotionTranslations
+                ] ?? "😐 Neutro";
+              const [emoji, ...rest] = label.split(" ");
+              const name = rest.join(" ");
+              const pct = Math.round((count / data.notes.length) * 100);
+
+              return (
+                <div
+                  key={emotion}
+                  className="flex flex-col items-center bg-amber-50/80 dark:bg-[#1B1B1F] border-2 border-stone-900 dark:border-stone-200 rounded-xl px-4 py-3 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000] min-w-[120px] gap-1.5"
                 >
-                  {emotionTranslations[
-                    emotion as keyof typeof emotionTranslations
-                  ]
-                    .split(" ")
-                    .slice(1)
-                    .join(" ")}
-                </span>
-                {/* Porcentagem */}
-                <span
-                  className={`inline-flex items-center justify-center px-3 py-1 text-sm font-medium rounded-full ${
-                    count > 0
-                      ? "bg-blue-500 text-white"
-                      : "bg-gray-400 text-gray-200"
-                  }`}
-                >
-                  {Math.round((count / data.notes.length) * 100)}%
-                </span>
-                {/* Contagem de notas */}
-                <span className="text-sm text-gray-600 dark:text-gray-400">
-                  {count} nota{count !== 1 ? "s" : ""}
-                </span>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+                  <span className="text-2xl leading-none">{emoji}</span>
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-stone-800 dark:text-stone-100 text-center">
+                    {name}
+                  </span>
+                  <span className="inline-flex items-center justify-center px-2.5 py-0.5 text-xs font-extrabold rounded-full bg-sky-200 dark:bg-sky-400 text-stone-900 border border-stone-900">
+                    {pct}%
+                  </span>
+                  <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">
+                    {count} nota{count !== 1 ? "s" : ""}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {/* Seção de Notas */}
       {data.notes.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-0">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
           {data.notes.map((note) => (
             <NoteCard {...note} key={note.id} />
           ))}
         </div>
       ) : (
-        <div className="flex flex-col items-center justify-center h-[70vh] text-center">
-          <Image
-            src="/empty.svg"
-            alt="No notebooks"
-            className="w-48 h-48 mb-4"
-            width={96}
-            height={96}
-          />
-          <p className="text-2xl md:text-3xl lg:text-4xl font-medium text-black dark:text-gray-400">
-            Nenhuma nota encontrada.
-          </p>
-          <p className="text-lg  mt-2 text-black dark:text-gray-400">
-            Comece criando uma nova nota para este caderno!
+        <div className="flex flex-col items-center justify-center py-16 px-6 text-center bg-[#FFFDF9] dark:bg-[#222227] border-2 border-stone-900 dark:border-stone-200 rounded-2xl shadow-[6px_6px_0px_#1c1917] dark:shadow-[6px_6px_0px_#000]">
+          <div className="w-16 h-16 rounded-2xl bg-sky-200 dark:bg-sky-400/30 border-2 border-stone-900 dark:border-stone-200 shadow-[3px_3px_0px_#1c1917] flex items-center justify-center mb-4 -rotate-3">
+            <FileText size={30} className="text-stone-900 dark:text-sky-200" />
+          </div>
+          <h2 className="font-edu text-3xl sm:text-4xl font-bold text-stone-900 dark:text-stone-100">
+            Nenhuma nota neste caderno
+          </h2>
+          <p className="mt-2 max-w-md text-sm sm:text-base text-stone-600 dark:text-stone-300">
+            Comece criando a primeira página de anotações para este caderno!
           </p>
           <div className="mt-6">
             <DialogNewNote
               NoteBookId={data.notebook?.id as string}
               trigger={
-                <DrawnButton
-                  variant="primary"
-                  className="flex items-center gap-2"
-                >
-                  Criar Nota <Plus size={18} />
+                <DrawnButton variant="primary">
+                  <Plus size={18} />
+                  <span>Criar Primeira Nota</span>
                 </DrawnButton>
               }
             />
@@ -152,7 +142,6 @@ export default async function NotesPage({
         </div>
       )}
 
-      {/* Toast para Notificações */}
       <ToastContainer
         position="bottom-left"
         autoClose={5000}

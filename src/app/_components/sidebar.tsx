@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
-import { LogOutIcon } from "lucide-react";
+import { BookOpen, FileText, LogOutIcon } from "lucide-react";
 import logout from "../_actions/logout";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { ILink } from "../_types/navigation";
 import { NotebookModel, NoteModel } from "@prisma/client";
+import SketchLogo from "./sketchLogo";
 
 interface InfoResponse {
   notes: NoteModel[];
@@ -28,121 +29,144 @@ export default function Sidebar({
   const pathname = usePathname();
 
   return (
-    <div className="hidden sm:flex flex-col h-full bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-50 shadow-lg lg:w-60">
-      {/* Título da Sidebar */}
-      <div className="flex-shrink-0 p-6 border-b border-gray-200 dark:border-gray-700">
-        <h1 className="text-3xl font-bold text-center font-edu text-gray-800 dark:text-gray-50">
-          Notebookly
-        </h1>
+    <aside className="hidden sm:flex flex-col h-full w-64 shrink-0 bg-[#FFFDF9] dark:bg-[#222227] text-stone-900 dark:text-stone-100 border-r-2 border-stone-900 dark:border-stone-200 shadow-[4px_0px_0px_rgba(28,25,23,0.12)] dark:shadow-[4px_0px_0px_rgba(0,0,0,0.4)]">
+      {/* Logo desenhada */}
+      <div className="flex-shrink-0 px-5 py-5 border-b-2 border-dashed border-stone-300 dark:border-stone-700 flex justify-center">
+        <Link href="/Main" className="focus:outline-none">
+          <SketchLogo className="scale-[0.82] origin-center" />
+        </Link>
       </div>
 
-      {/* Informações do Usuário */}
-      <div className="p-4 flex items-center space-x-3 border-b border-gray-200 dark:border-gray-700">
-        {userImage ? (
-          <Image
-            src={userImage}
-            alt="Imagem do usuário"
-            width={48}
-            height={48}
-            className="rounded-full object-cover h-12 w-12"
-          />
-        ) : (
-          <div className="w-12 h-12 bg-gray-300 dark:bg-gray-700 rounded-full flex items-center justify-center">
-            <span className="text-white text-lg font-semibold">
-              {userName.charAt(0).toUpperCase()}
-            </span>
-          </div>
-        )}
-        <div>
-          <div className="text-sm font-semibold">{userName}</div>
-          <div className="text-xs text-gray-400 dark:text-gray-300">
-            Usuário
+      {/* Cartão do Usuário */}
+      <div className="px-4 py-4 border-b-2 border-dashed border-stone-300 dark:border-stone-700">
+        <div className="flex items-center gap-3 p-2.5 rounded-xl bg-amber-100/70 dark:bg-[#1B1B1F] border-2 border-stone-900 dark:border-stone-200 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000]">
+          {userImage ? (
+            <Image
+              src={userImage}
+              alt="Imagem do usuário"
+              width={40}
+              height={40}
+              className="rounded-full object-cover h-10 w-10 border-2 border-stone-900 dark:border-stone-200 shrink-0"
+            />
+          ) : (
+            <div className="w-10 h-10 bg-sky-200 dark:bg-sky-400 rounded-full border-2 border-stone-900 dark:border-stone-100 flex items-center justify-center shrink-0">
+              <span className="text-stone-900 text-base font-extrabold">
+                {userName.charAt(0).toUpperCase()}
+              </span>
+            </div>
+          )}
+          <div className="min-w-0">
+            <div className="text-sm font-extrabold truncate text-stone-900 dark:text-stone-100">
+              {userName}
+            </div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-stone-600 dark:text-stone-400">
+              Meu Caderno
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Links de Navegação */}
-      <nav className="flex flex-col flex-grow p-4">
+      {/* Navegação e Recentes */}
+      <nav className="flex flex-col flex-grow overflow-y-auto px-4 py-4 gap-6">
         <ul className="space-y-2">
-          {links.map((link) => (
-            <Link key={link.title} href={link.href}>
-              <li
-                className={`flex items-center space-x-3 p-3 rounded-lg text-sm font-medium cursor-pointer transition-colors duration-300 ${
-                  pathname === link.href
-                    ? "bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 border-l-4 border-blue-500"
-                    : "hover:bg-blue-100 dark:hover:bg-gray-600 hover:text-blue-700 dark:hover:text-blue-300"
-                }`}
-              >
-                {link.icon}
-                <span>{link.title}</span>
+          {links.map((link) => {
+            const isActive = pathname === link.href;
+            return (
+              <li key={link.title}>
+                <Link
+                  href={link.href}
+                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-extrabold border-2 transition-all duration-150 ${
+                    isActive
+                      ? "bg-sky-200 dark:bg-sky-400 text-stone-900 border-stone-900 dark:border-stone-100 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000]"
+                      : "bg-transparent text-stone-700 dark:text-stone-300 border-transparent hover:border-stone-900 dark:hover:border-stone-200 hover:bg-amber-100/80 dark:hover:bg-[#2B2B33] hover:text-stone-900 dark:hover:text-stone-100 hover:shadow-[2px_2px_0px_#1c1917] dark:hover:shadow-[2px_2px_0px_#000]"
+                  }`}
+                >
+                  {link.icon}
+                  <span>{link.title}</span>
+                </Link>
               </li>
-            </Link>
-          ))}
+            );
+          })}
         </ul>
 
-        {/* Seção de Informações Dinâmicas */}
-        <div className="mt-6">
-          <h3 className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase mb-2">
-            Últimos Cadernos Criados
+        {/* Últimos Cadernos Criados */}
+        <div>
+          <h3 className="px-2 text-[11px] font-extrabold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-2">
+            Últimos Cadernos
           </h3>
-          <ul className="space-y-1 text-gray-700 dark:text-gray-300 text-xs">
-            {infos.notebooks.length === 0 && (
-              <li className="p-2 rounded-lg transition-colors duration-300 hover:bg-blue-100 dark:hover:bg-gray-600 hover:text-blue-700 dark:hover:text-blue-300">
+          <ul className="space-y-1.5 text-xs">
+            {infos.notebooks.length === 0 ? (
+              <li className="px-2.5 py-2 rounded-lg text-stone-500 dark:text-stone-400 italic">
                 Nenhum caderno criado
               </li>
+            ) : (
+              infos.notebooks.slice(0, 3).map((notebook) => {
+                const isActive = pathname === `/Main/notebook/${notebook.id}`;
+                return (
+                  <li key={notebook.id}>
+                    <Link
+                      href={`/Main/notebook/${notebook.id}`}
+                      className={`flex items-center gap-2 px-2.5 py-2 rounded-lg font-bold border-2 transition-all duration-150 ${
+                        isActive
+                          ? "bg-amber-200 dark:bg-amber-400/90 text-stone-900 border-stone-900 dark:border-stone-100 shadow-[2px_2px_0px_#1c1917] dark:shadow-[2px_2px_0px_#000]"
+                          : "border-transparent text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-[#2B2B33] hover:border-stone-900/40 dark:hover:border-stone-500"
+                      }`}
+                    >
+                      <BookOpen size={14} className="shrink-0 opacity-80" />
+                      <span className="truncate">{notebook.title}</span>
+                    </Link>
+                  </li>
+                );
+              })
             )}
-            {infos.notebooks.slice(0, 3).map((notebook) => (
-              <Link key={notebook.id} href={`/Main/notebook/${notebook.id}`}>
-                <li
-                  className={`truncate p-2 rounded-lg cursor-pointer transition-colors duration-300 ${
-                    pathname === `/Main/notebook/${notebook.id}`
-                      ? "bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300"
-                      : "hover:bg-blue-100 dark:hover:bg-gray-600 hover:text-blue-700 dark:hover:text-blue-300"
-                  }`}
-                >
-                  {notebook.title}
-                </li>
-              </Link>
-            ))}
           </ul>
         </div>
-        <div className="mt-6">
-          <h3 className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase mb-2">
-            Últimas Notas Criadas
+
+        {/* Últimas Notas Criadas */}
+        <div>
+          <h3 className="px-2 text-[11px] font-extrabold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-2">
+            Últimas Notas
           </h3>
-          <ul className="space-y-1 text-gray-700 dark:text-gray-300 text-xs">
-            {infos.notes.length === 0 && (
-              <li className="p-2 rounded-lg  transition-colors duration-300 hover:bg-blue-100 dark:hover:bg-gray-600 hover:text-blue-700 dark:hover:text-blue-300">
+          <ul className="space-y-1.5 text-xs">
+            {infos.notes.length === 0 ? (
+              <li className="px-2.5 py-2 rounded-lg text-stone-500 dark:text-stone-400 italic">
                 Nenhuma nota criada
               </li>
+            ) : (
+              infos.notes.slice(0, 5).map((note) => {
+                const isActive = pathname === `/Main/note/${note.id}`;
+                return (
+                  <li key={note.id}>
+                    <Link
+                      href={`/Main/note/${note.id}`}
+                      className={`flex items-center gap-2 px-2.5 py-2 rounded-lg font-bold border-2 transition-all duration-150 ${
+                        isActive
+                          ? "bg-amber-200 dark:bg-amber-400/90 text-stone-900 border-stone-900 dark:border-stone-100 shadow-[2px_2px_0px_#1c1917] dark:shadow-[2px_2px_0px_#000]"
+                          : "border-transparent text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-[#2B2B33] hover:border-stone-900/40 dark:hover:border-stone-500"
+                      }`}
+                    >
+                      <FileText size={14} className="shrink-0 opacity-80" />
+                      <span className="truncate">{note.title}</span>
+                    </Link>
+                  </li>
+                );
+              })
             )}
-            {infos.notes.map((note) => (
-              <Link key={note.id} href={`/Main/note/${note.id}`}>
-                <li
-                  className={`truncate p-2 rounded-lg cursor-pointer transition-colors duration-300 ${
-                    pathname === `/Main/note/${note.id}`
-                      ? "bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300"
-                      : "hover:bg-blue-100 dark:hover:bg-gray-600 hover:text-blue-700 dark:hover:text-blue-300"
-                  }`}
-                >
-                  {note.title}
-                </li>
-              </Link>
-            ))}
           </ul>
         </div>
       </nav>
 
       {/* Botão de Logout */}
-      <div className="p-4 border-t border-gray-200 dark:border-gray-700">
+      <div className="p-4 border-t-2 border-dashed border-stone-300 dark:border-stone-700">
         <button
+          type="button"
           onClick={() => logout()}
-          className="flex items-center space-x-3 p-2 w-full text-left text-sm font-medium text-gray-800 dark:text-gray-200 hover:bg-red-500 hover:text-white rounded-lg transition-colors"
+          className="flex items-center justify-center gap-2 px-4 py-2.5 w-full text-sm font-extrabold rounded-lg border-2 border-stone-900 dark:border-stone-200 bg-rose-100 hover:bg-rose-200 dark:bg-rose-500/20 dark:hover:bg-rose-400 text-stone-900 dark:text-stone-100 dark:hover:text-stone-900 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000] transition-all duration-150 hover:shadow-[4px_4px_0px_#1c1917] hover:-translate-x-[1px] hover:-translate-y-[1px] active:shadow-[1px_1px_0px_#1c1917] active:translate-x-[2px] active:translate-y-[2px]"
         >
-          <LogOutIcon size={18} />
-          <span>Logout</span>
+          <LogOutIcon size={17} />
+          <span>Sair</span>
         </button>
       </div>
-    </div>
+    </aside>
   );
 }
