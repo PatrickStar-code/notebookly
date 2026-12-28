@@ -9,8 +9,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -38,15 +36,20 @@ export function DialogEditNote({
   NoteBookId: string;
   NoteInfo: NoteModel;
 }) {
+  const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const {
     register,
     handleSubmit,
-    reset,
     formState: { errors },
     setValue,
   } = useForm<FormDataEditNote>({
     resolver: zodResolver(editNoteSchema),
+    defaultValues: {
+      title: NoteInfo.title,
+      image: NoteInfo.image,
+      NoteEmotion: NoteInfo.Emotion as NoteEmotion,
+    },
   });
 
   useEffect(() => {
@@ -57,11 +60,11 @@ export function DialogEditNote({
     const isDark = document.documentElement.classList.contains("dark");
     try {
       setLoading(true);
-      const NewData = { ...data, NotebookId: NoteBookId };
-      await EditNote(NewData);
-      toast.success("Nota Editada com sucesso!", {
+      await EditNote({ ...data, NotebookId: NoteBookId });
+      toast.success("Nota atualizada com sucesso!", {
         theme: isDark ? "dark" : "light",
       });
+      setOpen(false);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (error: any) {
       toast.error(error.message, {
@@ -69,49 +72,75 @@ export function DialogEditNote({
       });
     } finally {
       setLoading(false);
-      reset();
     }
   }
 
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md bg-[#FFFDF9] dark:bg-[#222227] border-2 border-stone-900 dark:border-stone-200 rounded-2xl shadow-[6px_6px_0px_#1c1917] dark:shadow-[6px_6px_0px_#000] text-stone-900 dark:text-stone-100">
         <DialogHeader>
-          <DialogTitle>Nova Nota</DialogTitle>
-          <DialogDescription>Criar uma nova nota.</DialogDescription>
+          <DialogTitle className="font-edu text-3xl font-bold text-stone-900 dark:text-stone-100">
+            Editar Nota
+          </DialogTitle>
+          <DialogDescription className="text-stone-600 dark:text-stone-300">
+            Atualize o título, capa ou sentimento da sua nota.
+          </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
-          <div className="flex-1 gap-2">
-            <Label htmlFor="title">Título</Label>
-            <Input
-              id="title"
-              className={`${errors.title ? "border-red-500" : ""}`}
+
+        <form onSubmit={handleSubmit(onSubmit)} className="mt-2 flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor={`edit-note-title-${NoteInfo.id}`}
+              className="text-xs font-extrabold uppercase tracking-wider text-stone-700 dark:text-stone-300"
+            >
+              Título
+            </label>
+            <input
+              id={`edit-note-title-${NoteInfo.id}`}
               {...register("title")}
               placeholder="Digite o título da nota"
-              defaultValue={NoteInfo.title}
+              className={`text-sm w-full bg-[#FFFDF9] dark:bg-[#1B1B1F] px-3 py-2.5 rounded-lg border-2 font-semibold text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000] transition-all focus:outline-none focus:bg-white dark:focus:bg-[#232329] focus:-translate-x-[1px] focus:-translate-y-[1px] ${
+                errors.title
+                  ? "border-rose-500"
+                  : "border-stone-900 dark:border-stone-200"
+              }`}
             />
             {errors.title && (
-              <span className="text-red-500">{errors.title.message}</span>
+              <p className="text-rose-600 dark:text-rose-400 text-xs font-semibold">
+                {errors.title.message}
+              </p>
             )}
           </div>
 
-          <div className="flex-1 gap-2">
-            <Label htmlFor="image">URL da Imagem</Label>
-            <Input
-              id="image"
-              className={`${errors.image ? "border-red-500" : ""}`}
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor={`edit-note-image-${NoteInfo.id}`}
+              className="text-xs font-extrabold uppercase tracking-wider text-stone-700 dark:text-stone-300"
+            >
+              URL da Imagem
+            </label>
+            <input
+              id={`edit-note-image-${NoteInfo.id}`}
               {...register("image")}
-              placeholder="Digite o URL da imagem"
-              defaultValue={NoteInfo.image}
+              placeholder="https://exemplo.com/imagem.jpg"
+              className={`text-sm w-full bg-[#FFFDF9] dark:bg-[#1B1B1F] px-3 py-2.5 rounded-lg border-2 font-semibold text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000] transition-all focus:outline-none focus:bg-white dark:focus:bg-[#232329] focus:-translate-x-[1px] focus:-translate-y-[1px] ${
+                errors.image
+                  ? "border-rose-500"
+                  : "border-stone-900 dark:border-stone-200"
+              }`}
             />
             {errors.image && (
-              <span className="text-red-500">{errors.image.message}</span>
+              <p className="text-rose-600 dark:text-rose-400 text-xs font-semibold">
+                {errors.image.message}
+              </p>
             )}
           </div>
 
-          <div className="flex-1 gap-2">
-            <Label htmlFor="NoteEmotion">Selecione a Emoção</Label>
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-extrabold uppercase tracking-wider text-stone-700 dark:text-stone-300">
+              Sentimento
+            </label>
             <Select
               defaultValue={NoteInfo.Emotion}
               onValueChange={(value) =>
@@ -119,10 +148,10 @@ export function DialogEditNote({
               }
               aria-label="Selecione a emoção da nota"
             >
-              <SelectTrigger>
-                <SelectValue placeholder="Escolha a emoção" />
+              <SelectTrigger className="w-full bg-[#FFFDF9] dark:bg-[#1B1B1F] border-2 border-stone-900 dark:border-stone-200 rounded-lg font-semibold shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000]">
+                <SelectValue placeholder="Escolha o sentimento" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="bg-[#FFFDF9] dark:bg-[#222227] border-2 border-stone-900 dark:border-stone-200 rounded-xl shadow-[4px_4px_0px_#1c1917]">
                 {Object.values(NoteEmotion).map((emotion) => (
                   <SelectItem key={emotion} value={emotion}>
                     {emotionTranslations[emotion]}
@@ -131,13 +160,22 @@ export function DialogEditNote({
               </SelectContent>
             </Select>
             {errors.NoteEmotion && (
-              <span className="text-red-500">{errors.NoteEmotion.message}</span>
+              <p className="text-rose-600 dark:text-rose-400 text-xs font-semibold">
+                {errors.NoteEmotion.message}
+              </p>
             )}
           </div>
 
-          <DialogFooter className="flex mt-4 justify-start">
-            <DrawnButton type="submit" variant="primary" className="p-2 px-4">
-              {loading ? "Editando..." : "Editar"}
+          <DialogFooter className="mt-2 flex justify-end gap-2">
+            <DrawnButton
+              type="button"
+              variant="cancel"
+              onClick={() => setOpen(false)}
+            >
+              Cancelar
+            </DrawnButton>
+            <DrawnButton type="submit" variant="primary" disabled={loading}>
+              {loading ? "Salvando..." : "Salvar Alterações"}
             </DrawnButton>
           </DialogFooter>
         </form>

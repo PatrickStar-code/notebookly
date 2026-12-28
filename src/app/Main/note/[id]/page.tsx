@@ -9,12 +9,13 @@ export default async function NotesPage({
 }) {
   const note = await db.noteModel.findUniqueOrThrow({
     where: { id: params.id },
+    include: { notebook: true },
   });
 
   return (
     <>
-      <div className="min-h-screen flex items-center justify-center p-6 bg-white text-gray-900 dark:bg-gray-700 dark:text-white transition-colors">
-        <Editor {...note} />
+      <div className="py-2">
+        <Editor note={note} notebookTitle={note.notebook?.title} />
       </div>
       <ToastContainer
         position="bottom-left"

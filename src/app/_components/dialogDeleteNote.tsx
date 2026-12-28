@@ -10,7 +10,6 @@ import {
 } from "@/components/ui/dialog";
 import { Trash2, XCircle } from "lucide-react";
 import { DialogClose } from "@radix-ui/react-dialog";
-// import { toast } from "react-toastify";
 import { toast } from "react-toastify";
 import DrawnButton from "./drawnButton";
 import { NoteModel } from "@prisma/client";
@@ -23,15 +22,18 @@ export default function DialogDeleteNote({
   trigger: React.ReactNode;
   NoteProps: NoteModel;
 }) {
+  const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  async function deleteNote(notebookId: string) {
+
+  async function deleteNote(noteId: string) {
     const isDark = document.documentElement.classList.contains("dark");
     try {
       setLoading(true);
-      await DeleteNote(notebookId);
-      toast.success("Deletado Nota com sucesso!", {
+      await DeleteNote(noteId);
+      toast.success("Nota excluída com sucesso!", {
         theme: isDark ? "dark" : "light",
       });
+      setOpen(false);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (error: any) {
       toast.error(error.message, {
@@ -43,47 +45,38 @@ export default function DialogDeleteNote({
   }
 
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="sm:max-w-md">
-        {/* Cabeçalho do Dialog */}
-        <DialogHeader className="flex flex-col justify-center items-center">
-          <Trash2 className="w-10 h-10 text-red-500" /> {/* Ícone de Lixeira */}
-          <DialogTitle className="text-center">
-            Deletar Caderno:{" "}
-            <span className="font-bold">{NoteProps.title}</span>?
+      <DialogContent className="sm:max-w-md bg-[#FFFDF9] dark:bg-[#222227] border-2 border-stone-900 dark:border-stone-200 rounded-2xl shadow-[6px_6px_0px_#1c1917] dark:shadow-[6px_6px_0px_#000] text-stone-900 dark:text-stone-100">
+        <DialogHeader className="flex flex-col items-center text-center gap-3">
+          <div className="w-12 h-12 rounded-xl bg-rose-200 dark:bg-rose-400 border-2 border-stone-900 dark:border-stone-100 shadow-[3px_3px_0px_#1c1917] flex items-center justify-center">
+            <Trash2 className="w-6 h-6 text-stone-900" />
+          </div>
+          <DialogTitle className="font-edu text-3xl font-bold text-center">
+            Excluir nota &ldquo;{NoteProps.title}&rdquo;?
           </DialogTitle>
         </DialogHeader>
 
-        {/* Corpo do Dialog */}
-        <div className="flex flex-col items-center justify-center mt-4">
-          <p className="text-gray-600 dark:text-gray-300 text-center">
-            Tem certeza que deseja deletar este caderno? Esta ação não pode ser
-            desfeita.
-          </p>
-        </div>
+        <p className="text-sm text-stone-600 dark:text-stone-300 text-center">
+          Tem certeza que deseja excluir esta nota? Esta ação não pode ser
+          desfeita.
+        </p>
 
-        {/* Rodapé com Botões */}
-        <DialogFooter className="md:flex flex-col mt-6 justify-center gap-2 w-full">
+        <DialogFooter className="mt-4 flex flex-col sm:flex-row gap-2 w-full">
           <DialogClose asChild>
             <DrawnButton variant="cancel" className="w-full">
-              <XCircle className="inline w-5 h-5 mr-1" />
-              Cancelar
+              <XCircle className="w-4 h-4" />
+              <span>Cancelar</span>
             </DrawnButton>
           </DialogClose>
           <DrawnButton
             onClick={() => deleteNote(NoteProps.id)}
             variant="danger"
+            disabled={loading}
             className="w-full"
           >
-            {loading ? (
-              <span>Deletando...</span>
-            ) : (
-              <span>
-                <Trash2 className="inline w-5 h-5 mr-1" />
-                Deletar
-              </span>
-            )}
+            <Trash2 className="w-4 h-4" />
+            <span>{loading ? "Excluindo..." : "Excluir"}</span>
           </DrawnButton>
         </DialogFooter>
       </DialogContent>
