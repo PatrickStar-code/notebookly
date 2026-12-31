@@ -7,7 +7,19 @@ import "react-toastify/dist/ReactToastify.css";
 
 export const metadata: Metadata = {
   title: "Notebookly",
-  description: "Notebookly",
+  description:
+    "Seu caderno digital e diário pessoal com identidade desenhada à mão — organize cadernos personalizados, escreva notas com texto rico ou escrita livre à caneta e acompanhe seu diário emocional.",
+  icons: {
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/favicon.png", type: "image/png", sizes: "512x512" },
+      { url: "/favicon.ico", sizes: "any" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: [
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
 };
 
 const edu = Edu_NSW_ACT_Foundation({
@@ -22,9 +34,6 @@ export default async function RootLayout({
 }>) {
   return (
     <html lang="pt-br">
-      <head>
-        <link rel="icon" href="/favicon.png" />
-      </head>
       <body className={`${edu.variable} antialiased h-screen`}>
         {children}
         <SketchToastProvider />
